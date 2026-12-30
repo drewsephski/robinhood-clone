@@ -1,3 +1,4 @@
+import { marked, useFrame } from './use-portfolio';
 import { useState } from 'react';
 import {
   Pressable,
@@ -102,6 +103,7 @@ function Heading({ label, onPress }: { label: string; onPress?: () => void }) {
 
 function Trending({ open, showAll }: { open: Open; showAll: () => void }) {
   const { width } = useWindowDimensions();
+  const frame = useFrame();
   const [space, setSpace] = useState(0);
   const wide = width >= 900;
   const cardWidth = wide && space ? Math.floor((space - 48) / 5) : 150;
@@ -115,7 +117,8 @@ function Trending({ open, showAll }: { open: Open; showAll: () => void }) {
         contentContainerStyle={[{ gap: 12 }, !wide && { paddingHorizontal: 24 }]}
         keyboardShouldPersistTaps="handled"
       >
-        {trending.slice(0, 5).map((asset) => {
+        {trending.slice(0, 5).map((base) => {
+          const asset = marked(base, frame?.quotes[base.ticker]);
           const { ticker, name, price, change } = asset;
           return (
             <Pressable
@@ -192,7 +195,8 @@ function Categories({ show }: { show: (category: Collection) => void }) {
 
 function TopMovers({ open, show }: { open: Open; show: (collection: Collection) => void }) {
   const [filter, setFilter] = useState<MoverFilter>('All');
-  const filtered = movers(filter);
+  const frame = useFrame();
+  const filtered = movers(filter, (a) => marked(a, frame?.quotes[a.ticker]));
   const { width } = useWindowDimensions();
   return (
     <View style={{ flexGrow: 1 }}>

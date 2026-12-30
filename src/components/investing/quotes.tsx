@@ -1,10 +1,12 @@
+import { marked, useQuote } from './use-portfolio';
+import { valueOf } from '../../trading/math';
 import { Reveal } from '@/components/reveal';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Zap from 'lucide-react-native/icons/zap';
 import { Arrow } from '@/components/arrow';
 import { readLocal, writeLocal } from './local-data';
-import { formatShares, mark, type Position } from './trading';
+import { formatShares, type Position } from './trading';
 import { Sparkline } from './chart';
 import { type Asset, assets, defaultSymbols, money, percent } from './market';
 import { Icon, green, line, muted, orange, s } from './ui';
@@ -50,43 +52,61 @@ export function Quotes({
 }) {
   return (
     <View>
-      {items.map((asset) => {
-        const { ticker, change, price, name } = asset;
-        const position = positions?.[ticker];
-        return (
-          <Pressable
-            key={ticker}
-            accessibilityRole="button"
-            accessibilityLabel={ticker + ' ' + name + ' ' + percent(change)}
-            onPress={() => open(asset)}
-            style={({ pressed, hovered }) => [styles.quote, (hovered || pressed) && s.active]}
-          >
-            <View style={styles.names}>
-              <Text style={styles.symbol}>{ticker}</Text>
-              <Text numberOfLines={1} style={styles.detail}>
-                {position
-                  ? formatShares(position.units) + (asset.crypto ? ' units' : ' shares')
-                  : name}
-              </Text>
-            </View>
-            <Sparkline asset={asset} compact={watchlist} />
-            <View style={[styles.prices, watchlist && { minWidth: 85 }]}>
-              {!watchlist && (
-                <Text style={styles.price}>
-                  {money(position ? mark(asset, position.units) / 100 : price)}
-                </Text>
-              )}
-              <Text style={[styles.pill, { backgroundColor: change >= 0 ? green : orange }]}>
-                {percent(change)}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
+      {items.map((asset) => (
+        <QuoteRow
+          key={asset.ticker}
+          base={asset}
+          open={open}
+          position={positions?.[asset.ticker]}
+          watchlist={watchlist}
+        />
+      ))}
     </View>
   );
 }
+function QuoteRow({
+  base,
+  open,
+  position,
+  watchlist,
+}: {
+  base: Asset;
+  open: OnOpen;
+  position?: Position;
+  watchlist: boolean;
+}) {
+  const q = useQuote(base.ticker);
+  const asset = marked(base, q);
+  const { ticker, change, price, name } = asset;
 
+  return (
+    <Pressable
+      key={ticker}
+      accessibilityRole="button"
+      accessibilityLabel={ticker + ' ' + name + ' ' + percent(change)}
+      onPress={() => open(asset)}
+      style={({ pressed, hovered }) => [styles.quote, (hovered || pressed) && s.active]}
+    >
+      <View style={styles.names}>
+        <Text style={styles.symbol}>{ticker}</Text>
+        <Text numberOfLines={1} style={styles.detail}>
+          {position ? formatShares(position.units) + (asset.crypto ? ' units' : ' shares') : name}
+        </Text>
+      </View>
+      <Sparkline asset={asset} compact={watchlist} />
+      <View style={[styles.prices, watchlist && { minWidth: 85 }]}>
+        {!watchlist && (
+          <Text style={styles.price}>
+            {money(position && q ? valueOf(position.units, q.last) / 100 : price)}
+          </Text>
+        )}
+        <Text style={[styles.pill, { backgroundColor: change >= 0 ? green : orange }]}>
+          {percent(change)}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
 export function Watchlist({ list, open, add }: { list: Asset[]; open: OnOpen; add: () => void }) {
   const [expanded, setExpanded] = useState(true);
   return (

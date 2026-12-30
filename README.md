@@ -4,7 +4,7 @@ This independent Expo project uses [Better Auth for Expo](https://better-auth.co
 
 ## Get started
 
-1. Install dependencies with pnpm and Node 24 or later.
+1. Install dependencies with pnpm, Node 24.12+ and PostgreSQL command-line tools.
 
    ```bash
    pnpm install
@@ -16,16 +16,29 @@ This independent Expo project uses [Better Auth for Expo](https://better-auth.co
    (umask 077 && printf 'BETTER_AUTH_SECRET=%s\nBETTER_AUTH_URL=http://localhost:8081\n' "$(openssl rand -hex 32)" > .env.local)
    ```
 
-3. Run `pnpm auth:migrate`, then `npx @expo/agent-cli dev --web`. Open [Sign in](http://localhost:8081/login). Use **Create an account** to register a [web passkey](https://better-auth.com/docs/plugins/passkey) on localhost or HTTPS. Guest access works on web and native. Sessions last up to 30 days. Run `pnpm test:auth` to test guest access and revocation with a temporary database.
+3. Initialize the private local Postgres socket and launch the paper worker.
+
+   ```sh
+   pnpm auth:migrate
+   pnpm paper:local
+   pnpm paper:migrate
+   pnpm paper:worker
+   ```
+
+4. In a second terminal run `npx @expo/agent-cli dev --web --port 8081`. Open [Sign in](http://localhost:8081/login). Use **Create an account** to register a [web passkey](https://better-auth.com/docs/plugins/passkey) on localhost or HTTPS. Guest access works on web and native. Sessions last up to 30 days. Run `pnpm test:auth` to test guest access and revocation with a temporary database.
 
 After the first sign-in, the welcome screen shows sample Gold benefits. Close and Continue both dismiss it for the account and open the investing dashboard. Choose **Account → What’s new** to replay it. All navigation stays inside the prototype.
 
-The dashboard uses a fixed simulated trading session. Drag across the chart or focus it and use the left and right arrow keys to inspect values. Select a symbol in Search to add it to your watchlist. In **Predict**, choose outcomes and submit to see how your picks compare with simulated votes. Watchlists and submitted predictions are stored per account on the current device or browser. Run `pnpm test:market` to check balances and chart data.
+**Upgrading an existing portfolio?** First open each portfolio on the device with the saved trades. The first successful import establishes the shared account. Keep the worker running while the app is closed. The default simulated market needs no keys.
+
+Use Activity to review transactions, fills and pending orders. Select Buying power for simulated transfers. Open an instrument to set alerts, schedule recurring buys, or review a market or limit order. Watchlists and prediction picks stay local. Portfolio values and orders synchronize for the same authenticated identity.
+
+Read the [operations and migration guide](docs/paper-trading.md) and [architecture and provider review](docs/trading-research.md). Run `pnpm test` with the local database started, and `pnpm paper:audit` to reconcile the current database.
 
 ## Authentication configuration
 
 - Set `BETTER_AUTH_URL` to the exact web origin. Native development defaults to the Metro host. Set `EXPO_PUBLIC_AUTH_URL` to the reachable server origin for device builds. Rebuild after installing SecureStore or changing the `summit-preview` URL scheme.
-- The API uses Node SQLite and a persistent directory at `~/.local/share/summit-preview`. Set `SUMMIT_DATA_DIR` to override it. Keep the directory outside the Metro project. Use the same directory for migrations and the server. For hosting, use a single Node instance with persistent storage, HTTPS and trusted client IP forwarding for rate limiting.
+- Better Auth uses Node SQLite and a persistent directory at `~/.local/share/summit-preview`. Set `SUMMIT_DATA_DIR` to override it. Keep the directory outside the Metro project. Use the same directory for migrations and the server. For hosting, use a single Node instance with persistent storage, HTTPS and trusted client IP forwarding for rate limiting.
 
 ## Expo development
 

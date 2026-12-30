@@ -1,0 +1,44 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { client } from '../src/server/paper/db.ts';
+import { mode, provider } from '../src/server/paper/feed.ts';
+import { publish, work } from '../src/server/paper/worker.ts';
+const feed = provider();
+const lease = await client.reserve();
+const [{ locked }] = await lease`select pg_try_advisory_lock(743202) as locked`;
+if (!locked) throw Error('A market worker is already running');
+let stopping = false;
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    stopping = true;
+  });
+let prior = (await lease`select frame from market_frame`)[0]?.frame;
+const delay =
+  mode === 'alpaca'
+    ? 3000
+    : mode === 'replay'
+      ? Number(process.env.PAPER_REPLAY_INTERVAL_MS ?? 1000)
+      : 1000;
+if (!Number.isInteger(delay) || delay < 250 || delay > 10000)
+  throw Error('Replay interval must be 250–10000 ms.');
+let backoff = delay;
+console.log('Paper market running', mode);
+try {
+  while (!stopping) {
+    const start = Date.now();
+    await lease`select 1`;
+    try {
+      const frame = await feed(start, prior);
+      await publish(frame, prior);
+      prior = frame;
+      await work(frame);
+      backoff = delay;
+    } catch (e) {
+      console.error('Market paused', e instanceof Error ? e.message.split('\n')[0] : 'feed error');
+      backoff = Math.min(60000, backoff * 2);
+    }
+    await sleep(Math.max(100, backoff - (Date.now() - start)));
+  }
+} finally {
+  lease.release();
+  await client.end();
+}

@@ -1,0 +1,73 @@
+# Operating the paper simulator
+
+Everything is simulated, including cash transfers. Never supply a live brokerage credential. The sole optional external network integration for quotes is a read-only HTTPS client restricted to data.alpaca.markets. Trading works without provider keys.
+
+## Local development
+
+Use Node 24.12+ or Node 26, pnpm 10 and PostgreSQL tools on PATH. The helper uses a private Unix socket on macOS or Linux. For another environment, point PAPER_DATABASE_URL at a dedicated PostgreSQL database and omit the local helper. Keep secrets in a private .env.local ignored by Git. Keep the existing BETTER_AUTH_SECRET and SUMMIT_DATA_DIR unchanged. See the [README](../README.md) for first-time auth setup.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm auth:migrate
+pnpm paper:local
+pnpm paper:migrate
+pnpm paper:worker
+```
+
+In another terminal run `npx @expo/agent-cli dev --web --port 8081` and open [the login page](http://localhost:8081/login). For devices use the same project via `npx @expo/agent-cli dev --android --local` or `--ios --local`. Set EXPO_PUBLIC_AUTH_URL to the API origin reachable from a physical device. In development the native app defaults to Metro's host. Web mutations must come from BETTER_AUTH_URL.
+
+The worker is an independent Node entry point in this repository. Keep it running when closing the app. Ctrl-C stops the foreground worker. Use `pnpm paper:local --stop` after stopping the API and worker to shut down the isolated server. It does not remove data. Local files are under ~/.local/share/summit-pg with directory mode 0700, no TCP, and a private trust socket on port 55436. Use a separately managed Postgres with credentials and TLS outside development.
+
+## Migration and recovery
+
+1. Back up the existing auth SQLite database including WAL consistently, the stable auth secret, and the paper database. Test restore in isolation. Do not reset identities to change data providers.
+2. Run `pnpm paper:migrate` before starting new code. It applies missing ordered SQL files once, under a transaction-scoped advisory lock, and seeds the instrument catalog. Keep applied files immutable. Prefer a corrective forward migration. Restore the backup with matching code for rollback.
+3. First open each account on the device that has its saved portfolio. The server keys accounts by authenticated Better Auth user ID and portfolio name. The first successful initialization wins. A later device cannot overwrite the shared book. The app retains all legacy local strings. Invalid portfolios block that import. Recover the original device backup before retrying. Conflicting device copies require manual reconciliation.
+4. Only v1 initialization checks the original fixed-price equity. Imported cash, shares and remaining cost become an opening journal entry. The last eight available receipts are archived separately to avoid applying them twice. Earlier transactions and historical realized gains cannot be recovered from v1. Realized income and the return series start at migration. Device inputs are self-reported, unsuitable for competitive rankings.
+5. Use `pnpm paper:audit` after migrations and periodically in operations. It independently sums immutable entries and compares cash, net capital, income, per-symbol quantity and basis to the current projection. Investigate discrepancies before accepting more trades. Never edit ledger rows. Use a migration role distinct from the application's role and deny DDL, TRUNCATE and history changes to the runtime role.
+
+Use the same identity on both devices to see the same account. A new guest has a separate identity. The existing web passkey path supports returning users. Guest sessions expire, and native passkey registration is outside this change. Watchlist membership and prediction choices retain the existing device storage behavior.
+
+## Execution contract
+
+- A POST to /api/paper uses the session cookie. The user header must match it. The order client generates a new key for each review and reuses it for a failed submission. The database unique key is scoped to one portfolio. Reusing it with a changed payload fails.
+- All changes take a Postgres row lock after resolving the owner. The worker takes the same lock. An account's bounded JSON projection contains positions, up to 100 working orders and 50 rules. The order table, immutable lifecycle events, immutable journal, valuation and command receipt commit with it. GET history is paginated in groups of 25. The stream carries the quote batch and account revision. It renews the session check every 25 seconds. Keep proxies from buffering SSE.
+- Price integers are millionths of USD, units are hundred-millionths of a share, and cash, basis and realized income are cents. BigInt products and division avoid binary money arithmetic. Quantity conversion rounds down. Share-order fills carry sub-cent residuals. A positive posting is a debit. Each journal row enforces cash + inventory at cost + income + capital = 0. Selling releases proportional weighted-average basis. Full sales release the entire remaining cost. Chart percentages use floating point for display only.
+- Market orders use ask for buys or bid for sells with adverse slippage. Limits must remain marketable after slippage and can improve. A dollar buy reserves a spending budget. A dollar sale converts to a fixed quantity on acceptance. Market share buys reserve an estimate. A price gap can use remaining free cash, otherwise the order is rejected or its remainder canceled. No margin, short sales, external fund movements, real execution, account-to-account matching, corporate actions, dividends, fees or settlement delays.
+- Day orders placed after close target the next session close. Equities use America/New_York regular hours, recurring holidays and early closes. Review extraordinary closures annually. Crypto uses UTC days and trades continuously. Synthetic prices can move outside execution hours. GTC remains active until filled or canceled. Each eligible ticket can consume one configured slice per new quote. Liquidity is per order and does not model competing queue priority.
+- Daily and weekly purchases use elapsed wall-clock intervals beginning one interval after creation. They wait for an open market and coalesce missed intervals into one attempt. Insufficient funds result in a rejected receipt. Price alerts persist in the app and do not send push notifications.
+- Value snapshots use actual cash and marked holdings on changes and roughly every minute. The current chart extends them with live marks. Ranges include the last sample before the boundary where available. Dollar gains subtract transfers. Time-weighted returns link each period's ending value less the net flow divided by its starting value. VOO comparison is a price return. Candle history begins when the worker records prices. Quotes and bars are sampled, with no invented prehistory. If the worker is offline, no intragap fills or snapshots are fabricated. On restart, it resumes active orders at the next eligible quote.
+
+## Market settings
+
+Use environment variables only on the API and worker. Restart both after changing settings. Isolate each scenario in a separate paper database to prevent repricing a book or executing pending orders against unrelated data.
+
+| Variable | Default and meaning |
+| --- | --- |
+| PAPER_DATABASE_URL | Development uses the private local cluster when unset. Required for production. Use a direct connection for the worker's session advisory lock. |
+| PAPER_MODE | simulated, replay or alpaca. Simulation uses deterministic multi-scale noise keyed by the clock and ticker. |
+| PAPER_SPREAD_BPS | 4 total basis points for simulated and replay prices |
+| PAPER_SLIPPAGE_BPS | 1 adverse basis point for each fill |
+| PAPER_LIQUIDITY | 500 whole shares or coins per eligible ticket per new quote |
+| PAPER_ALWAYS_OPEN | Set to 1 only for synthetic 24-hour practice with UTC expiry |
+| PAPER_REPLAY_FILE | Absolute path to a JSON array of complete frames in ascending order |
+| PAPER_REPLAY_INTERVAL_MS | 1000, adjustable from 250 to 10000 |
+| PAPER_DATA_AUTHORIZED | Set to yes only with rights covering access, display, storage, audience and use |
+| PAPER_DATA_KEY, PAPER_DATA_SECRET | Server-only authorized data credentials. Never add to EXPO_PUBLIC variables. |
+| PAPER_FEED | iex by default, sip with appropriate entitlement |
+
+For a keyless replay, run `pnpm paper:tape /tmp/practice.json` after at least two full simulated minutes. The command writes up to 1,440 recorded simulated minute closes and volumes and refuses to overwrite a file. Each frame contains time in Unix milliseconds, prices as a symbol-to-USD object for every catalog symbol, and optional volumes by symbol. Licensed historical input can use the same format. Replay creates a quote at each recorded close. It does not infer intrabar executions. Use a fresh paper database for a new tape, migrate it, then run API and worker with PAPER_MODE=replay and PAPER_REPLAY_FILE set. The saved market clock resumes on the next record and pauses at the end. In-app chart replay and scrubbing only change the display. They cannot move the shared execution clock.
+
+Alpaca uses two batch snapshot calls every three seconds with exponential backoff. Missing or crossed quotes retain a stale mark, and an incomplete initial catalog prevents starting that feed. The engine blocks stale fills after 12 seconds without a worker update, or 30 seconds of quote age for the optional provider. Do not assume the ability to access an endpoint implies redistribution permission. See [provider and license research](trading-research.md).
+
+## Verification and deployment
+
+Run `pnpm paper:local` before `pnpm test`. The integration suite creates and drops only a private test schema on the helper cluster and uses temporary SQLite for sessions. Run `npx @expo/agent-cli typecheck`, `npx @expo/agent-cli lint`, `npx @expo/agent-cli export --platform all`, and native smoke checks. Exports are JS bundles, not store-signed apps.
+
+Use a persistent Node server for Expo Router and Better Auth, and one supervised worker per database. Keep trusted forwarding and rate limits on the proxy, restrict origins, monitor worker heartbeat, account processing errors, backlog, database growth and reconnect rates. Back up and partition or archive history as volume grows. The SQLite auth store still requires persistent storage and a single API host. Load testing, role and backup verification, exchange entitlements, and native release testing are prerequisites for public hosting.
+
+### Local validation notes
+
+The production dependency audit during implementation reported 9 moderate and 2 high advisories. The high findings are in domutils via react-native-svg and css-select. The [removeSubsets advisory](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and [getFeed advisory](https://github.com/advisories/GHSA-67qx-9g9r-35qr) relate to untrusted input. This app renders its own SVG primitives and bundled artwork. No uploaded SVG support was introduced. Recheck `pnpm audit --prod` and validate a compatible Expo dependency update before public release. The legacy css-select version uses domutils 3 and the fixes require a major upgrade. Do not assume that the audit establishes exploitability in the app.
+
+An initial combined Metro development run exhausted the Node heap after serving multiple platform bundles. The phone browser run passed after restarting Metro, as did a separate Android smoke run and the production web flow. Use the exported server for hosting. Monitor memory during extended development and load tests. Expo Go also warns about the existing splash screen customization. iOS simulator execution requires Xcode.

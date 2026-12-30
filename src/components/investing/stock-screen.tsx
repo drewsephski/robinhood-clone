@@ -7,14 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Arrow } from '@/components/arrow';
 import { Chart } from './chart';
-import { type Account, type Asset, money, percent, total } from './market';
+import { type Account, type Asset, money, percent } from './market';
 import { OrderTicket } from './order-ticket';
 import { useWatchlist } from './quotes';
 import { NewsSheet } from './market-news';
 import { stockData } from './stock-data';
-import { formatShares, mark, shares, type Book } from './trading';
-import { green, line, muted, orange, s, Sheet } from './ui';
-import { usePortfolio } from './use-portfolio';
+import { formatShares, shares } from './trading';
+import { green, line, muted, orange, s, Sheet, Row } from './ui';
+import { Activity, Controls } from './activity';
+import { valueOf, priceLabel } from '../../trading/math';
+import { marked, useQuote, type PortfolioStore, usePortfolio } from './use-portfolio';
 
 type Props = { userId: string; asset: Asset; account: Account };
 
@@ -31,12 +33,13 @@ function Figures({ data }: { data: string[][] }) {
   );
 }
 
-function Position({ asset, account, book }: { asset: Asset; account: Account; book: Book }) {
+function Position({ asset, portfolio }: { asset: Asset; portfolio: PortfolioStore }) {
+  const { book } = portfolio;
   const lot = book.positions[asset.ticker];
   if (!lot) return null;
-  const balance = mark(asset, lot.units);
+  const balance = valueOf(lot.units, portfolio.market!.quotes[asset.ticker].last);
   const value = balance / 100;
-  const diversity = (100 * value) / total(account);
+  const diversity = portfolio.balance ? (100 * balance) / portfolio.balance : 0;
   const cost = lot.cost / 100;
   const gain = (balance - lot.cost) / 100;
   return (
@@ -65,7 +68,18 @@ function Position({ asset, account, book }: { asset: Asset; account: Account; bo
 }
 
 function Research({ asset }: { asset: Asset }) {
-  const { stats, news, low, high } = useMemo(() => stockData(asset), [asset]);
+  const q = useQuote(asset.ticker)!;
+  const { news } = useMemo(() => stockData(asset, q), [asset, q]);
+  const low = q.low / 1e6,
+    high = q.high / 1e6;
+  const stats = [
+    ['Bid', priceLabel(q.bid)],
+    ['Ask', priceLabel(q.ask)],
+    ['Open', priceLabel(q.open)],
+    ['Previous close', priceLabel(q.previous)],
+    ['Volume', q.volume.toLocaleString('en-US')],
+    ['Session', q.stale ? 'Stale' : q.openNow ? 'Open' : 'Closed'],
+  ];
   const [article, setArticle] = useState<(typeof news)[number] | null>(null);
   const color = asset.change >= 0 ? green : orange;
   const spot = `${high === low ? 50 : ((asset.price - low) * 100) / (high - low)}%` as const;
@@ -114,7 +128,7 @@ function Research({ asset }: { asset: Asset }) {
           </Pressable>
         ))}
         <Text style={[s.note, { marginTop: 14 }]}>
-          Prices, statistics and news are simulated for paper trading.
+          News is illustrative. Prices use the paper account’s selected feed.
         </Text>
       </View>
       {article && <NewsSheet story={article} asset={asset} close={() => setArticle(null)} />}
@@ -122,47 +136,11 @@ function Research({ asset }: { asset: Asset }) {
   );
 }
 
-function History({ book, symbol }: { book: Book; symbol: string }) {
-  const orders = book.recent.filter((order) => order.symbol === symbol);
-  if (!orders.length) return null;
-  return (
-    <View style={[styles.section, { gap: 0 }]}>
-      <Text accessibilityRole="header" style={s.heading}>
-        Recent orders
-      </Text>
-      {orders.map((order, index) => (
-        <View style={s.item} key={order.time + '-' + index}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.text}>
-              {symbol} market {order.side.toLowerCase()}
-            </Text>
-            <Text style={s.note}>
-              {new Date(order.time).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}{' '}
-              · Filled
-            </Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={s.text}>
-              {order.side === 'Buy' ? '−' : '+'}
-              {money(order.amount / 100)}
-            </Text>
-            <Text style={s.note}>
-              {formatShares(order.units)} {symbol}
-            </Text>
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-export function StockScreen({ userId, asset, account }: Props) {
+export function StockScreen({ userId, asset: base, account }: Props) {
+  const asset = marked(base, useQuote(base.ticker));
+  const [panel, setPanel] = useState<'Activity' | 'Alerts & schedules' | null>(null);
   const portfolio = usePortfolio(userId, account);
-  const { book, warning } = portfolio;
+  const { warning } = portfolio;
   const watch = useWatchlist(userId);
   const saved = watch.symbols.includes(asset.ticker);
   const WatchIcon = saved ? CircleCheck : CirclePlus;
@@ -218,10 +196,19 @@ export function StockScreen({ userId, asset, account }: Props) {
                 <Text style={s.tag}>Paper trading</Text>
               </Pressable>
             </View>
-            <Chart item={asset} />
-            <Position asset={asset} book={book} account={account} />
-            <Research asset={asset} />
-            <History book={book} symbol={asset.ticker} />
+            {portfolio.ready && (
+              <>
+                <Chart item={asset} portfolio={portfolio} />
+                <Position asset={asset} portfolio={portfolio} />
+                <Row
+                  label="Activity"
+                  value={portfolio.book.pending.length + ' pending'}
+                  action={() => setPanel('Activity')}
+                />
+                <Row label="Alerts & schedules" action={() => setPanel('Alerts & schedules')} />
+                <Research asset={asset} />
+              </>
+            )}
           </View>
           {wide && (
             <View nativeID="stock-ticket" style={styles.ticket}>
@@ -235,7 +222,7 @@ export function StockScreen({ userId, asset, account }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={[s.text, s.bold]}>{account}</Text>
             <Text style={[s.note, width < 370 && { fontSize: 12 }]}>
-              {money(book.cash / 100)} buying power
+              {portfolio.ready ? money(portfolio.power / 100) : '…'} buying power
             </Text>
           </View>
           <Pressable
@@ -252,11 +239,20 @@ export function StockScreen({ userId, asset, account }: Props) {
           {(dismiss) => <OrderTicket {...ticket} onDone={() => dismiss(close)} />}
         </Sheet>
       )}
+      {panel && (
+        <Sheet title={panel} close={() => setPanel(null)}>
+          {panel === 'Activity' ? (
+            <Activity portfolio={portfolio} />
+          ) : (
+            <Controls portfolio={portfolio} symbol={asset.ticker} />
+          )}
+        </Sheet>
+      )}
       {disclosure && (
         <Sheet title="Paper trading" close={() => setDisclosure(false)}>
           <Text style={s.text}>
-            This portfolio uses simulated cash, market prices and news. Orders fill at the displayed
-            price on this device. No real money or securities change hands.
+            Paper orders use simulated cash and server-side quotes. Execution prices may vary. No
+            real money or securities change hands.
           </Text>
         </Sheet>
       )}

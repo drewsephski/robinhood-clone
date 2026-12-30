@@ -13,7 +13,11 @@ import {
 import { Reveal } from '@/components/reveal';
 import { Slide } from '@/components/slide';
 import { type Account, type Asset, money } from './market';
-import { formatShares, mark, review, shares, type Order } from './trading';
+import { formatShares, shares } from './trading';
+import { available, preview as review } from '../../trading/engine';
+import { priceLabel } from '../../trading/math';
+import type { RequestOrder, Ticket } from '../../trading/types';
+import { requestKey } from './use-portfolio';
 import { green, line, muted, orange, s } from './ui';
 import type { usePortfolio } from './use-portfolio';
 
@@ -23,7 +27,7 @@ type Props = {
   portfolio: ReturnType<typeof usePortfolio>;
   onDone?: () => void;
 };
-type Preview = Exclude<ReturnType<typeof review>, { error: string }> & { revision: number };
+type Preview = { units: number; amount: number; price: number; cashAfter: number; key: string };
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -34,102 +38,159 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-const initial: Order = { side: 'Buy', mode: 'Dollars', input: '' };
-
 export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
-  const { book, warning, submit } = portfolio;
+  const { book, warning, market, power, send } = portfolio;
+  const ticker = asset.ticker;
+  const initial: RequestOrder = {
+    side: 'Buy',
+    mode: 'Dollars',
+    input: '',
+    symbol: ticker,
+    limit: '',
+    tif: 'Day',
+  };
   const [order, setOrder] = useState(initial);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [filled, setFilled] = useState(false);
+  const [receipt, setReceipt] = useState<Ticket>();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { side, mode, input } = order;
-  const { ticker, price } = asset;
   const { height } = useWindowDimensions();
   const color = asset.change >= 0 ? green : orange;
-  const buying = side === 'Buy';
-  const dollars = mode === 'Dollars';
+  const buying = side === 'Buy',
+    dollars = mode === 'Dollars';
   const quantity = asset.crypto ? 'Units' : 'Shares';
-  const held = book.positions[ticker]?.units ?? 0;
-  const available = buying ? book.cash : mark(asset, held);
-  const quote = review(book, asset, order);
+  const held = available(book, ticker);
+  const q = market?.quotes[ticker];
+  if (!q || !portfolio.ready) return <Text style={s.note}>{warning || 'Loading quote…'}</Text>;
+  const quote = review(book, order, q, market.slippage);
   const invalid = 'error' in quote;
-  const message = warning || error || (invalid && (input || (!buying && !held)) ? quote.error : '');
+  const message = warning || error || (invalid && (input || order.limit) ? quote.error : '');
   const blocked = invalid || !!warning;
   const estimate = dollars
     ? formatShares(invalid ? 0 : quote.units)
     : money(invalid ? 0 : quote.amount / 100);
-
-  function edit(next: Order) {
+  function edit(next: RequestOrder) {
     setError('');
     setPreview(null);
     setOrder(next);
   }
-
   function applyMaximum() {
-    const max = { side, mode: 'Dollars', input: (available / 100).toFixed(2) } as const;
-    const limit = review(book, asset, max);
+    if (!buying) return edit({ ...order, mode: 'Shares', input: shares(held).toFixed(8) });
+    const max = { ...order, mode: 'Dollars', input: (power / 100).toFixed(2) } as const;
+    const check = review(book, max, q!, market!.slippage);
     edit(
-      !dollars && !('error' in limit) ? { ...order, input: shares(limit.units).toFixed(8) } : max,
+      !dollars && !('error' in check) ? { ...order, input: shares(check.units).toFixed(8) } : max,
     );
   }
-
-  function confirm() {
-    if (!preview || filled) return;
+  async function confirm() {
+    if (!preview || receipt || busy) return;
+    setBusy(true);
+    setError('');
     try {
-      submit(asset, order, preview.revision);
-      setFilled(true);
+      const result = await send({ type: 'order', order }, preview.key);
+      setReceipt(result);
     } catch (e) {
-      setPreview(null);
-      setError(e instanceof Error ? e.message : 'Order failed. Please review and try again.');
+      setError(
+        (e instanceof Error ? e.message : 'Submission interrupted.') +
+          ' Retry with this same order ID.',
+      );
+    } finally {
+      setBusy(false);
     }
   }
-
   function finish() {
     if (onDone) return onDone();
     edit(initial);
-    setFilled(false);
+    setReceipt(undefined);
   }
 
   return (
     <Reveal visible>
-      <Slide index={filled ? 3 : preview ? 2 : buying ? 0 : 1} fill={false}>
+      <Slide index={receipt ? 3 : preview ? 2 : buying ? 0 : 1} fill={false}>
         <View style={{ gap: height < 700 ? 12 : 19 }}>
           {preview ? (
             <>
-              {filled && <CircleCheck size={42} color={green} />}
+              {receipt?.status === 'Filled' && <CircleCheck size={42} color={green} />}
               <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={s.heading}>
-                {filled ? 'Order filled' : 'Review order'}
+                {receipt ? 'Order ' + receipt.status.toLowerCase() : 'Review order'}
               </Text>
               <Text style={s.text}>
-                {filled ? (buying ? 'You bought ' : 'You sold ') : side + ' '}
-                {formatShares(preview.units)}{' '}
-                {asset.crypto
-                  ? ticker
-                  : (shares(preview.units) === 1 ? 'share of ' : 'shares of ') + ticker}{' '}
-                for {money(preview.amount / 100)}.
+                {side} {dollars ? money(Number(input)) : input + ' ' + quantity.toLowerCase()} of{' '}
+                {ticker}
               </Text>
-              <Detail label="Account" value={account} />
-              <Detail label={filled ? 'Fill price' : 'Market price'} value={money(price)} />
+              <Detail label="Paper account" value={account} />
               <Detail
-                label={buying ? 'Total cost' : 'Total credit'}
-                value={money(preview.amount / 100)}
+                label={order.limit ? 'Limit' : 'Market estimate'}
+                value={priceLabel(preview.price)}
               />
-              <Detail label="Buying power after" value={money(preview.cashAfter / 100)} />
-              <Text style={s.note}>
-                {filled
-                  ? 'Your paper portfolio has been updated.'
-                  : 'This paper order will fill immediately at the displayed price.'}
-              </Text>
+              <Detail label="Duration" value={order.tif === 'Day' ? 'Day' : 'Good till canceled'} />
+              {receipt ? (
+                <>
+                  <Detail label="Filled" value={formatShares(receipt.filled) + ' ' + ticker} />
+                  <Detail
+                    label={buying ? 'Paid' : 'Received'}
+                    value={money(receipt.amount / 100)}
+                  />
+                  {!!receipt.filled && (
+                    <Detail
+                      label="Average fill"
+                      value={money(receipt.amount / 100 / shares(receipt.filled))}
+                    />
+                  )}
+                  <Detail label="Buying power" value={money(power / 100)} />
+                  <Text selectable style={s.note}>
+                    {receipt.id}
+                  </Text>
+                  <Text style={s.note}>
+                    {receipt.reason ??
+                      (receipt.status === 'Filled'
+                        ? 'Your paper portfolio has been updated.'
+                        : 'Track or cancel this order under Activity.')}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Detail label="Estimated quantity" value={formatShares(preview.units)} />
+                  <Detail
+                    label={buying ? 'Estimated cost' : 'Estimated proceeds'}
+                    value={money(preview.amount / 100)}
+                  />
+                  {buying && (
+                    <Detail label="Available after hold" value={money(preview.cashAfter / 100)} />
+                  )}
+                  <Text style={s.note}>
+                    {!q.openNow ? 'Queued until the next session. ' : ''}Paper fills use the{' '}
+                    {buying ? 'ask' : 'bid'} plus simulated slippage.{' '}
+                    {order.limit ? 'Only your limit or better.' : 'Actual prices may change.'}{' '}
+                    {!buying && dollars
+                      ? 'The dollar amount converts to shares at submission.'
+                      : ''}
+                  </Text>
+                </>
+              )}
+              {!!error && (
+                <Text accessibilityRole="alert" style={s.note}>
+                  {error}
+                </Text>
+              )}
               <Pressable
                 accessibilityRole="button"
-                onPress={filled ? finish : confirm}
+                disabled={busy}
+                onPress={receipt ? finish : confirm}
                 style={[s.button, { backgroundColor: color }]}
               >
                 <Text style={styles.action}>
-                  {filled ? 'Done' : 'Submit ' + side.toLowerCase()}
+                  {receipt
+                    ? 'Done'
+                    : busy
+                      ? 'Submitting…'
+                      : error
+                        ? 'Retry submission'
+                        : 'Submit ' + side.toLowerCase()}
                 </Text>
               </Pressable>
-              {!filled && (
+              {!receipt && !busy && !error && (
                 <Pressable
                   accessibilityRole="button"
                   style={styles.edit}
@@ -158,7 +219,38 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <Detail label="Account" value={account} />
+              <Detail label="Paper account" value={account} />
+              <View style={s.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.shortcut}
+                  onPress={() =>
+                    edit({ ...order, limit: order.limit ? '' : asset.price.toFixed(2) })
+                  }
+                >
+                  <Text style={s.bold}>{order.limit ? 'Limit' : 'Market'} ⌄</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.shortcut}
+                  onPress={() => edit({ ...order, tif: order.tif === 'Day' ? 'GTC' : 'Day' })}
+                >
+                  <Text style={s.bold}>{order.tif === 'Day' ? 'Day' : 'GTC'} ⌄</Text>
+                </Pressable>
+              </View>
+              {!!order.limit && (
+                <View style={s.row}>
+                  <Text style={s.text}>Limit price</Text>
+                  <TextInput
+                    accessibilityLabel="Limit price"
+                    keyboardType="decimal-pad"
+                    style={styles.input}
+                    value={order.limit.trim()}
+                    onChangeText={(limit) => edit({ ...order, limit: limit || ' ' })}
+                    maxLength={16}
+                  />
+                </View>
+              )}
               <View style={s.row}>
                 <Text style={s.note}>{buying ? 'Buy in' : 'Sell in'}</Text>
                 <View style={styles.toggle}>
@@ -217,7 +309,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                   <Text style={s.bold}>{buying ? 'Max' : 'Sell all'}</Text>
                 </Pressable>
               </View>
-              <Detail label="Market price" value={money(price)} />
+              <Detail label={buying ? 'Ask' : 'Bid'} value={priceLabel(buying ? q.ask : q.bid)} />
               <View style={{ paddingTop: 16, borderTopWidth: 1, borderTopColor: line }}>
                 <Detail
                   label={
@@ -243,14 +335,14 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                 onPress={() => {
                   if (invalid) return;
                   Keyboard.dismiss();
-                  setPreview({ ...quote, revision: book.revision });
+                  setPreview({ ...quote, key: requestKey() });
                 }}
               >
                 <Text style={[styles.action, blocked && { color: muted }]}>Review order</Text>
               </Pressable>
               <Text style={[s.note, { textAlign: 'center' }]}>
                 {buying
-                  ? money(book.cash / 100) + ' buying power'
+                  ? money(power / 100) + ' buying power'
                   : formatShares(held) + ' ' + (asset.crypto ? ticker : 'shares') + ' available'}
               </Text>
             </>
