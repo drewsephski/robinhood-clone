@@ -63,7 +63,16 @@
     "paper:worker": "node --env-file-if-exists=.env.local scripts/paper-worker.mjs",
     "paper:tape": "node --env-file-if-exists=.env.local scripts/paper-tape.mjs",
     "paper:audit": "node --env-file-if-exists=.env.local scripts/audit-paper.mjs",
-    "test:paper": "node --test scripts/test-paper*.mjs"
+    "test:paper": "node --test scripts/test-paper*.mjs",
+    "stress:paper": "node scripts/stress-paper.mjs",
+    "profile:paper": "node scripts/profile-paper.mjs",
+    "android:smoke": "node scripts/android-smoke.mjs"
   },
-  "private": true
+  "private": true,
+  "pnpm": {
+    "overrides": {
+      "react-native-svg>css-select": "7.0.0",
+      "@expo/fingerprint>minimatch": "11.0.31"
+    }
+  }
 }

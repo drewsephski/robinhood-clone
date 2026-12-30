@@ -42,7 +42,7 @@ export function News({ stories, open }: { stories: Story[]; open: Open }) {
         );
       })}
       <Text style={[s.note, { marginTop: 16 }]}>
-        Simulated news and market data for paper trading.
+        This feed uses sample stories and market data.
       </Text>
       {article && (
         <NewsSheet
@@ -72,7 +72,7 @@ export function NewsSheet({
       {(dismiss) => (
         <>
           <Text style={s.note}>
-            {asset.ticker} · {story.time} ago · Simulated news
+            {asset.ticker} · {story.time} ago · Sample story
           </Text>
           <Text style={s.heading}>{story.headline}</Text>
           <Text style={[s.text, { lineHeight: 26 }]}>{story.body}</Text>

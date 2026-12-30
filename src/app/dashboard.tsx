@@ -1,17 +1,21 @@
 import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { lazy, Suspense } from 'react';
+import { LoadingScreen } from '@/components/account/loading-screen';
 
 import { useAccount } from '@/components/account/use-account';
-import { Dashboard } from '@/components/investing/dashboard';
+
+const Dashboard = lazy(async () => ({
+  default: (await import('@/components/investing/dashboard')).Dashboard,
+}));
 
 export default function DashboardRoute() {
   const { session, run, busy, error } = useAccount();
   const user = session.data?.user;
-  if (session.isPending) return <View style={{ flex: 1, backgroundColor: '#fff' }} />;
+  if (session.isPending) return <LoadingScreen />;
   if (!user?.welcomeDismissed) return <Redirect href="/login" />;
   return (
-    <>
+    <Suspense fallback={<LoadingScreen />}>
       <StatusBar style="dark" />
       <Dashboard
         key={user.id}
@@ -20,6 +24,6 @@ export default function DashboardRoute() {
         signingOut={busy === 'logout'}
         error={error}
       />
-    </>
+    </Suspense>
   );
 }

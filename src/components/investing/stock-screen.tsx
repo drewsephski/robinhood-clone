@@ -128,7 +128,7 @@ function Research({ asset }: { asset: Asset }) {
           </Pressable>
         ))}
         <Text style={[s.note, { marginTop: 14 }]}>
-          News is illustrative. Prices use the paper account’s selected feed.
+          News is illustrative. The chart shows the source of price data.
         </Text>
       </View>
       {article && <NewsSheet story={article} asset={asset} close={() => setArticle(null)} />}
@@ -193,7 +193,7 @@ export function StockScreen({ userId, asset: base, account }: Props) {
                 onPress={() => setDisclosure(true)}
                 style={s.badge}
               >
-                <Text style={s.tag}>Paper trading</Text>
+                <Text style={s.tag}>Trading info</Text>
               </Pressable>
             </View>
             {portfolio.ready && (
@@ -249,10 +249,10 @@ export function StockScreen({ userId, asset: base, account }: Props) {
         </Sheet>
       )}
       {disclosure && (
-        <Sheet title="Paper trading" close={() => setDisclosure(false)}>
+        <Sheet title="How orders work" close={() => setDisclosure(false)}>
           <Text style={s.text}>
-            Paper orders use simulated cash and server-side quotes. Execution prices may vary. No
-            real money or securities change hands.
+            Demo orders use the quotes shown in the app. Prices can change before an order fills. No
+            money or securities change hands.
           </Text>
         </Sheet>
       )}

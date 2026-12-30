@@ -28,28 +28,55 @@ export function since(range: Period, now: number, crypto = false) {
 
 export async function snapshot(tx: Tx, id: string, s: State, f: Frame, now: number, flow = 0) {
   const value = equity(s, f.quotes);
-  const [prev] = await tx.execute<{ value: string; performance: number }>(
-    sql`select value,performance from valuation where account=${id} order by time desc,id desc limit 1`,
-  );
-  const performance = prev
-    ? prev.performance * (Number(prev.value) ? (value - flow) / Number(prev.value) : 1)
-    : 1;
-  await tx.execute(
-    sql`insert into valuation(account,time,value,flow,benchmark,performance) values(${id},${now},${value},${flow},${f.quotes.VOO.last},${performance})`,
-  );
+  // Account lock protects the predecessor. Keep its read and insertion
+  // in one statement. Only the chart index uses floating point.
+  await tx.execute(sql`insert into valuation(account,time,value,flow,benchmark,performance)
+    values(${id},${now},${value},${flow},${f.quotes.VOO.last},coalesce((
+      select performance * case when value=0 then 1::float8
+        else ${value - flow}::float8/value end
+      from valuation where account=${id} order by time desc,id desc limit 1
+    ),1))`);
 }
 export async function timeline(id: string, start: number) {
-  // Compute returns before downsampling so a transfer between visible points is preserved.
-  return db.execute<Point>(sql`with samples as (
- (select * from valuation where account=${id} and time<${start} order by time desc,id desc limit 1)
- union all select * from valuation where account=${id} and time>=${start}
- ), ranked as (select *,ntile(180) over(order by time,id) as bucket,row_number() over(order by time,id) as n,sum(flow) over(order by time,id) as net from samples)
- select distinct on (bucket) time::float8,value::float8,benchmark::float8,net::float8 as flow,performance from ranked
- order by bucket,(n=1) desc,time desc,id desc`);
+  // A full year contains >500k minute marks. Seek into the timeline index at
+  // evenly spaced boundaries instead of sorting every mark on each chart load.
+  // Short histories retain every event, even when timestamps collide.
+  return db.execute<Point>(sql`with first_mark as (
+    (select * from valuation where account=${id} and time<${start} order by time desc,id desc limit 1)
+    union all
+    (select * from valuation where account=${id} and time>=${start} order by time,id limit 1)
+    order by time,id limit 1
+  ), head as materialized (
+    select v.* from valuation v where account=${id} and time>=(select time from first_mark)
+      and (time,id)>=(select time,id from first_mark) order by time,id limit 181
+  ), bounds as (
+    select time as lo,(select time from valuation where account=${id} order by time desc,id desc limit 1) as hi
+    from first_mark where (select count(*) from head)>180
+  ), samples as (
+    select * from head where (select count(*) from head)<=180
+    union select * from first_mark
+    union select v.* from bounds cross join generate_series(1,179) n
+      cross join lateral (select * from valuation where account=${id} and time<=lo+((hi-lo)*n)/179
+        order by time desc,id desc limit 1) v
+  ), points as (
+    select *,lag(time,1,-1::bigint) over w as prev_time,lag(id,1,-1::bigint) over w as prev_id
+      from samples window w as (order by time,id)
+  )
+  select p.time::float8,p.value::float8,p.benchmark::float8,p.performance,
+    sum(coalesce(f.delta,0)) over(order by p.time,p.id)::float8 as flow
+  from points p cross join lateral (
+    select sum(flow) as delta from valuation where account=${id} and flow<>0
+    and (time,id)>(p.prev_time,p.prev_id) and (time,id)<=(p.time,p.id)
+  ) f order by p.time,p.id`);
 }
-export async function candles(symbol: string, source: string, start: number) {
+export async function candles(
+  symbol: string,
+  source: string,
+  start: number,
+  end = Number.MAX_SAFE_INTEGER,
+) {
   return db.execute<Candle>(sql`with ranked as (
- select *,ntile(160) over(order by time) as bucket from market_bar where source=${source} and symbol=${symbol} and time>=${start}
+ select *,ntile(160) over(order by time) as bucket from market_bar where source=${source} and symbol=${symbol} and time>=${start} and time<=${end}
  )
  select min(time)::float8 as time,(array_agg(open order by time))[1]::float8 as open,max(high)::float8 as high,min(low)::float8 as low,
  (array_agg(close order by time desc))[1]::float8 as close,sum(volume)::float8 as volume

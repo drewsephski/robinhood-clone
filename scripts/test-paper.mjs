@@ -166,3 +166,76 @@ test('gaps cannot consume another order’s reservation', () => {
   assert.equal(two.reserve, 14000000);
   reconcile(s);
 });
+
+test('rounding across separate orders equals a single notional, including dollar partials', () => {
+  const s = fresh(),
+    f = simulate(now);
+  f.slippage = 0;
+  f.quotes.NVDA.ask = 100005000;
+  for (let i = 0; i < 100; i++) {
+    const o = place(s, { ...request, input: '1' }, 'tiny' + i, f, now);
+    match(s, o, f, now);
+  }
+  assert.equal(fresh().cash - s.cash, 1000050);
+  f.liquidity = SCALE;
+  const buy = place(s, { ...request, mode: 'Dollars', input: '800.04' }, 'multi', f, now);
+  for (let i = 0; i < 8; i++) {
+    f.quotes.NVDA.time++;
+    match(s, buy, f, now + i);
+  }
+  assert.equal(buy.filled, 8 * SCALE);
+  assert.equal(buy.amount, 80004);
+  assert.equal(buy.reserve, 0);
+  reconcile(s);
+});
+
+test('one quote cannot be consumed twice, even across cancellations and reloads', () => {
+  let s = fresh();
+  const f = simulate(now);
+  f.liquidity = SCALE;
+  const a = place(s, request, 'first', f, now);
+  match(s, a, f, now);
+  cancel(s, a, now);
+  s = JSON.parse(JSON.stringify(s));
+  const b = place(s, request, 'second', f, now);
+  assert.equal(match(s, b, f, now), undefined);
+  f.quotes.NVDA.time++;
+  assert.equal(match(s, b, f, now).units, SCALE);
+  reconcile(s);
+});
+
+test('large dollar conversions reject safely and withdrawals can reduce excess sale proceeds', () => {
+  const s = fresh(),
+    f = simulate(now);
+  assert.equal(
+    place(s, { ...request, mode: 'Dollars', input: '10000000', limit: '0.01' }, 'huge', f, now)
+      .status,
+    'Rejected',
+  );
+  s.capital += 1_100_000_000;
+  s.cash += 1_100_000_000;
+  assert.equal(transfer(s, -100).cash, -100);
+  reconcile(s);
+});
+
+test('non-mutating freshness quarantines expired frames and does not release after-hours prices at open', () => {
+  const before = Date.parse('2026-12-30T14:29:59Z'),
+    f = simulate(before);
+  const stale = freshness(f, before + 20000);
+  assert.ok(stale.quotes.BTC.stale);
+  assert.ok(!f.quotes.BTC.stale);
+  assert.ok(freshness(f, before + 1000).quotes.NVDA.stale);
+});
+
+test('authenticated budget recovers over time and stream slots release on disconnect', async () => {
+  const { admit } = await import('../src/server/paper/limits.ts');
+  assert.ok(admit('test', 60, false, 100));
+  assert.equal(admit('test', 1, false, 200), undefined);
+  assert.ok(admit('test', 1, false, 300));
+  const leases = Array.from({ length: 6 }, () => admit('other', 1, true));
+  assert.equal(admit('other', 1, true), undefined);
+  leases[0].release();
+  const next = admit('other', 1, true);
+  assert.ok(next);
+  for (const lease of [...leases, next]) lease.release();
+});

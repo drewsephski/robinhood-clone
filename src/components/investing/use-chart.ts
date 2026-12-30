@@ -26,7 +26,9 @@ export function useChart(store: PortfolioStore, range: Period, symbol?: string) 
   const now = symbol ? frame.clock : frame.time;
   const minute = Math.floor(now / 60000);
   const [history, setHistory] = useState<{ key: string; points: Sample[]; error?: string }>();
-  const key = range + (symbol ?? book.account);
+  // Never compare a post-transfer balance to a pre-transfer chart while reloading.
+  const key = range + (symbol ?? book.account + ':' + book.capital);
+  const revision = symbol ? 0 : book.revision;
   const q = symbol ? frame.quotes[symbol] : undefined;
   useEffect(() => {
     let active = true;
@@ -47,7 +49,7 @@ export function useChart(store: PortfolioStore, range: Period, symbol?: string) 
     return () => {
       active = false;
     };
-  }, [query, key, range, minute, symbol, book.revision]);
+  }, [query, key, range, minute, symbol, revision]);
   const points = history?.key === key ? history.points.slice() : [];
   const prev = points.at(-1);
   const price = q?.last ?? 0;
@@ -80,7 +82,7 @@ export function useChart(store: PortfolioStore, range: Period, symbol?: string) 
     }
     const value = balance / 100;
     points.push({
-      time: now,
+      time: Math.max(now, prev?.time ?? now),
       value,
       benchmark: frame.quotes.VOO.last,
       flow: prev?.flow ?? 0,

@@ -48,6 +48,12 @@ function createStore(owner: string, account: Account) {
       body: body ? JSON.stringify(body) : undefined,
       credentials: Platform.OS === 'web' ? 'include' : 'omit',
     });
+    if (response.status === 401) {
+      state = undefined;
+      ticks = [];
+      warning = 'Session expired. Sign in again to continue.';
+      emit();
+    }
     if (!response.ok)
       throw Error((await response.json()).error || 'Could not load your portfolio.');
     return response;
@@ -72,6 +78,7 @@ function createStore(owner: string, account: Account) {
     }
     const result = await json<Result>('', {
       account,
+      compact: true,
       legacy,
       action: command ? { command, key } : undefined,
     });
@@ -79,6 +86,7 @@ function createStore(owner: string, account: Account) {
       notice =
         'An existing server portfolio is open. Your older device copy has been kept separately.';
     if (!state || result.state.revision >= state.revision) {
+      if (state && state.capital !== result.state.capital) ticks = [];
       state = result.state;
       emit();
     }
@@ -86,7 +94,7 @@ function createStore(owner: string, account: Account) {
   }
   const query = <T>(params: string) =>
     json<T>('?account=' + encodeURIComponent(account) + '&' + params);
-  function connect() {
+  function start() {
     let done = false,
       controller: AbortController,
       retry: ReturnType<typeof setTimeout>,
@@ -124,6 +132,13 @@ function createStore(owner: string, account: Account) {
                 old &&
                 old.time === q.time &&
                 old.last === q.last &&
+                old.bid === q.bid &&
+                old.ask === q.ask &&
+                old.expires === q.expires &&
+                old.open === q.open &&
+                old.previous === q.previous &&
+                old.high === q.high &&
+                old.low === q.low &&
                 old.volume === q.volume &&
                 old.stale === q.stale &&
                 old.openNow === q.openNow
@@ -132,7 +147,7 @@ function createStore(owner: string, account: Account) {
             }
             frame = update.frame;
           }
-          if (state && frame && ticks.at(-1)?.time !== frame.time) {
+          if (state && frame && !frame.paused && ticks.at(-1)?.time !== frame.time) {
             ticks = [
               ...ticks.slice(-89),
               {
@@ -167,8 +182,21 @@ function createStore(owner: string, account: Account) {
       controller.abort();
     };
   }
-  return {
-    connect,
+  let users = 0;
+  let stop: () => void;
+  const store = {
+    connect() {
+      if (++users === 1) {
+        connected.set(owner + '|' + account, store);
+        stop = start();
+      }
+      return () => {
+        if (--users === 0) {
+          stop();
+          connected.delete(owner + '|' + account);
+        }
+      };
+    },
     ticks: () => ticks,
     read: () => state,
     notice: () => notice,
@@ -176,10 +204,18 @@ function createStore(owner: string, account: Account) {
     send: refresh,
     query,
   };
+  return store;
 }
 
+// Router may keep the dashboard mounted under an instrument screen.
+// Share one account stream until the last consumer disconnects.
+const connected = new Map<string, ReturnType<typeof createStore>>();
+
 export function usePortfolio(userId: string, account: Account) {
-  const store = useMemo(() => createStore(userId, account), [userId, account]);
+  const store = useMemo(
+    () => connected.get(userId + '|' + account) ?? createStore(userId, account),
+    [userId, account],
+  );
   useEffect(() => store.connect(), [store]);
   const state = useSyncExternalStore(subscribe, store.read, empty);
   const warning = useSyncExternalStore(subscribe, store.warning, store.warning);

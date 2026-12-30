@@ -1,36 +1,13 @@
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import postgres from 'postgres';
-import { assets } from '../src/components/investing/market.ts';
+import { isolated } from './paper-test-schema.mjs';
 import { initialBook } from '../src/trading/legacy.ts';
 import { simulate } from '../src/server/paper/feed.ts';
 import { buyingPower } from '../src/trading/engine.ts';
 
 test('Postgres serializes concurrent submissions, preserves history and resumes after restart', async (t) => {
-  const schema = 'paper_test_' + process.pid;
-  const options = {
-    host: join(homedir(), '.local', 'share', 'summit-pg'),
-    port: 55436,
-    user: 'paper',
-    database: 'postgres',
-    connection: { search_path: schema },
-  };
-  const sql = postgres(options);
-  await sql`create schema ${sql(schema)}`;
-  t.after(async () => {
-    await sql`drop schema ${sql(schema)} cascade`;
-    await sql.end();
-  });
-  for (const file of readdirSync('migrations')
-    .filter((f) => f.endsWith('.sql'))
-    .sort())
-    await sql.unsafe(readFileSync('migrations/' + file, 'utf8'));
-  for (const a of assets)
-    await sql`insert into instrument values(${a.ticker},${a.name},${!!a.crypto},1)`;
-  globalThis.paperSql = sql;
+  const { sql, options } = await isolated(t);
   const { accountRequest, processAccount } = await import('../src/server/paper/accounts.ts');
   const { publish } = await import('../src/server/paper/worker.ts');
   const { timeline, history } = await import('../src/server/paper/history.ts');
@@ -67,6 +44,10 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
   const [{ id }] = await sql`select id from paper_account where owner='first'`;
   const pending = (await account()).state.pending[0];
   await account({ key: 'cancel-again', command: { type: 'cancel', id: pending.id } });
+  const partialFrame = simulate(Date.now());
+  partialFrame.liquidity = f.liquidity;
+  await publish(partialFrame);
+  Object.assign(f, partialFrame);
   const partial = await submit('partial-market', {
     ...order,
     mode: 'Shares',
@@ -89,14 +70,14 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
  globalThis.paperSql=postgres(${JSON.stringify(options)});
  const {processAccount}=await import('./src/server/paper/accounts.ts');
  const f=${JSON.stringify(f)};
- f.time+=3000;f.quotes.ETH.time+=3000;
+ f.time=Date.now();f.quotes.ETH.time+=3000;
  await processAccount('${id}',f);
  await globalThis.paperSql.end();
  `,
   ]);
   const resumed = await account();
   assert.equal(resumed.state.pending[0].filled, 200000000);
-  f.time += 5000;
+  f.time = Date.now();
   f.quotes.ETH.time += 5000;
   await processAccount(id, f);
   const flat = await account();
@@ -107,6 +88,7 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
   const after = (await timeline(id, 0)).at(-1);
   assert.equal(after.value - beforeDeposit.value, 45000);
   assert.equal(after.performance, beforeDeposit.performance);
+  await publish(simulate(Date.now()));
   for (let i = 0; i < 27; i++)
     await submit('small-orders-' + i, { ...order, input: '1', limit: '' });
   assert.ok((await history(db, id, 25)).transactions.length > 0);
@@ -167,6 +149,15 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
       assert.equal((await post({}, { origin: 'https://untrusted.invalid' })).status, 403);
       assert.equal((await post({ account: 'constructor' })).status, 400);
       assert.equal((await post({ legacy: '{' })).status, 422);
+      assert.equal(
+        (
+          await post({
+            action: { key: 'bad-request-1', command: { type: 'deposit', input: 'Infinity' } },
+          })
+        ).status,
+        400,
+      );
+      assert.equal((await post({ legacy: 'x'.repeat(25000) })).status, 422);
       const first = await (await post()).json();
       const stream = await GET(new Request(url + '?account=Crypto&type=stream', { headers }));
       const reader = stream.body.getReader();
@@ -177,7 +168,7 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
       const second = await (await post({ action })).json();
       assert.equal(second.state.cash, first.state.cash - 512);
       assert.equal((await update()).revision, second.state.revision);
-      await reader.cancel();
+
       assert.equal((await (await post({ action })).json()).state.cash, second.state.cash);
       assert.equal(
         (
@@ -190,10 +181,19 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
         ).status,
         422,
       );
+      const slots = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          GET(new Request(url + '?account=Crypto&type=stream', { headers })),
+        ),
+      );
+      assert.equal(slots.filter((r) => r.status === 429).length, 1);
+      for (const r of slots) await r.body.cancel();
       await auth.handler(
         new Request(origin + '/api/auth/sign-out', { method: 'POST', headers, body: '{}' }),
       );
       assert.equal((await post()).status, 401);
+      assert.equal((await reader.read()).done, true);
+      await reader.cancel();
     },
   );
   await t.test('offline fills, in-app alerts and recurring buys settle exactly once', async () => {
@@ -232,9 +232,10 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
       const [{ id }] = await sql`select id from paper_account where owner='price-test'`;
       const [original] = await timeline(id, 0);
       const after = structuredClone(before);
+      after.time = after.clock = Date.now() + 61000;
       after.quotes.NVDA.last += 1000000;
       await publish(after, before);
-      await processAccount(id, after, Date.now() + 60000);
+      await processAccount(id, after, after.time);
       const points = await timeline(id, 0);
       assert.deepEqual(points[0], original);
       assert.equal(points.at(-1).value - original.value, 856590);
@@ -242,4 +243,133 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
       assert.deepEqual(reopened.state, opened.state);
     },
   );
+
+  await t.test('provider outages block fills, expire Day tickets and preserve GTC', async () => {
+    const f = simulate(Date.now());
+    await publish(f);
+    const buy = (tif) =>
+      accountRequest('outage', 'Crypto', null, {
+        key: 'order-outage-' + tif,
+        command: { type: 'order', order: { ...order, input: '125', tif } },
+      });
+    const day = await buy('Day');
+    await buy('GTC');
+    const [{ id }] = await sql`select id from paper_account where owner='outage'`;
+    f.quotes.BTC.ask = 40000000000;
+    await processAccount(id, f, day.receipt.expires + 60000);
+    const closed = await accountRequest('outage', 'Crypto');
+    assert.equal(closed.state.cash, day.state.cash);
+    assert.equal(closed.state.pending.length, 1);
+    assert.equal(closed.state.pending[0].tif, 'GTC');
+    assert.equal(closed.state.orders.find((o) => o.tif === 'Day').status, 'Expired');
+    assert.equal(buyingPower(closed.state), closed.state.cash - 12500);
+  });
+  await t.test(
+    'multi-order batches post atomically and repeated frames do not duplicate fills',
+    async () => {
+      const frame = simulate(Date.now());
+      await publish(frame);
+      for (let i = 0; i < 8; i++)
+        await accountRequest('batch', 'Crypto', null, {
+          key: 'batch-order-' + i,
+          command: { type: 'order', order: { ...order, input: '1' } },
+        });
+      const [{ id }] = await sql`select id from paper_account where owner='batch'`;
+      frame.time = Date.now();
+      frame.quotes.BTC.ask = 45000000000;
+      await Promise.all(Array.from({ length: 4 }, () => processAccount(id, frame)));
+      const settled = await accountRequest('batch', 'Crypto');
+      assert.equal(settled.state.pending.length, 0);
+      assert.equal(settled.state.transactions.length, 9);
+      assert.equal(settled.state.cash, initialBook('Crypto').cash - 800);
+    },
+  );
+  await t.test('a locked account cannot monopolize the connection pool', async () => {
+    const start = await accountRequest('blocked', 'Crypto');
+    const action = (i) => ({ key: 'held-command-' + i, command: { type: 'deposit', input: '1' } });
+    let blocked;
+    await sql.begin(async (tx) => {
+      await tx`select id from paper_account where owner='blocked' for update`;
+      blocked = Promise.all(
+        Array.from({ length: 24 }, (_, i) =>
+          accountRequest('blocked', 'Crypto', null, action(i), true),
+        ),
+      );
+      // Even a read of the hot account must return the committed snapshot.
+      const reads = Promise.all([
+        accountRequest('blocked', 'Crypto', null, undefined, true),
+        accountRequest('independent', 'Crypto', null, action(0), true),
+      ]);
+      let timer;
+      try {
+        const [stable, other] = await Promise.race([
+          reads,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('Pool starvation')), 3000);
+          }),
+        ]);
+        assert.equal(stable.state.cash, start.state.cash);
+        assert.equal(other.state.cash, start.state.cash + 100);
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+    await blocked;
+    const final = await accountRequest('blocked', 'Crypto');
+    assert.equal(final.state.cash, start.state.cash + 2400);
+    assert.equal(final.state.revision, start.state.revision + 24);
+  });
+
+  await t.test('independent processes retry the same command without double posting', async () => {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const action = { key: 'shared-request-1', command: { type: 'deposit', input: '2.50' } };
+    const child = `
+      import postgres from 'postgres';
+      globalThis.paperSql=postgres(${JSON.stringify(options)});
+      const {accountRequest}=await import('./src/server/paper/accounts.ts');
+      await accountRequest('worker-race','Crypto',null,${JSON.stringify(action)},true);
+      await globalThis.paperSql.end();`;
+    await Promise.all(
+      [1, 2, 3].map(() =>
+        promisify(execFile)(process.execPath, ['--input-type=module', '-e', child]),
+      ),
+    );
+    const result = await accountRequest('worker-race', 'Crypto');
+    assert.equal(result.state.cash, initialBook('Crypto').cash + 250);
+    assert.equal(result.state.transactions.length, 2);
+    await assert.rejects(
+      accountRequest(
+        'worker-race',
+        'Crypto',
+        null,
+        { ...action, command: { type: 'withdraw', input: '2.50' } },
+        true,
+      ),
+      /already been used/,
+    );
+  });
+
+  await t.test('batched stream reads isolate revisions across users and batches', async () => {
+    const { revision } = await import('../src/server/paper/revisions.ts');
+    const rows = await sql`select id,state from paper_account order by id limit 3`;
+    assert.ok(new Set(rows.map((r) => r.state.revision)).size > 1);
+    const requests = Array.from({ length: 300 }, (_, i) => rows[i % rows.length]);
+    const versions = Promise.all(requests.map((r) => revision(r.id)));
+    await assert.rejects(revision('0'), /unavailable/);
+    assert.deepEqual(
+      await versions,
+      requests.map((r) => r.state.revision),
+    );
+  });
+
+  await t.test('strict postings, independent audit and immutable valuations', async () => {
+    const { audit } = await import('../src/server/paper/audit.ts');
+    await audit();
+    await assert.rejects(sql`update valuation set flow=10 where account=${id}`);
+    await assert.rejects(sql`insert into journal(account,time,kind,units,cash,inventory,income,capital)
+      values(${id},1,'Withdrawal',0,100,0,0,-100)`);
+    await sql`update paper_account set state=jsonb_set(state,'{cash}',to_jsonb(1)) where id=${id}`;
+    await assert.rejects(audit(), /divergence/);
+  });
 });

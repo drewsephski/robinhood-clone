@@ -341,7 +341,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
               ) : (
                 <View style={{ gap: 12 }}>
                   <Text style={s.heading}>{user.isAnonymous ? 'Guest account' : 'My account'}</Text>
-                  <Text style={s.note}>Paper trading</Text>
+                  <Text style={s.note}>Investing demo</Text>
                   <Row
                     label="Investing"
                     value={ready ? money(balance / 100) : '…'}
@@ -382,11 +382,12 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
               <Controls portfolio={store} />
             ) : panel === 'Disclosures' ? (
               <Text style={s.text}>
-                Paper trading uses simulated balances and rewards. The chart identifies the price
-                feed. No order is sent to a broker and no funds are transferred.
+                This demo uses virtual funds and rewards. Prices come from a generated feed, a
+                replay, or Alpaca. Orders stay in the app and no money changes hands.
               </Text>
             ) : panel === 'Portfolio breakdown' ? (
               <>
+                <Text style={s.note}>{account} · Demo account</Text>
                 <Text style={s.heading}>{money(balance / 100)}</Text>
                 <Row label="Investments" value={money(balance / 100 - cash)} />
                 <Row label="Realized gain" value={money(book.realized / 100)} />
@@ -418,6 +419,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
               </>
             ) : (
               <>
+                <Text style={s.note}>{account} · Demo account</Text>
                 <Text style={s.heading}>{money(power / 100)}</Text>
                 <Row label="Settled cash" value={money(cash)} />
                 <Row label="Reserved for orders" value={money(cash - power / 100)} />

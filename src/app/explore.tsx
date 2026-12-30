@@ -8,7 +8,7 @@ import { notice } from '@/constants/landing';
 const topics = {
   investing: {
     title: 'Investing',
-    copy: 'Track your portfolio, compare stocks and ETFs, and build a watchlist for paper trading.',
+    copy: 'Track your portfolio, compare stocks and ETFs, and build a watchlist.',
   },
   learn: {
     title: 'Learn',
@@ -16,11 +16,11 @@ const topics = {
   },
   support: {
     title: 'Sign-in help',
-    copy: 'Choose Open app and continue as a guest to look around. On a supported browser, choose Create an account to save a paper trading passkey. Sign in again using the same passkey. You can sign out on the account screen.',
+    copy: 'Continue as a guest to explore the app. To sign in again later, choose Create an account in a supported browser and save a passkey. You can sign out from Account.',
   },
   disclosures: {
     title: 'Disclosures',
-    copy: 'Paper trading uses simulated prices, balances and rewards. No brokerage orders, transfers or subscriptions are available.',
+    copy: 'This demo uses virtual funds and rewards. Orders stay in the app. You can’t transfer real money, buy securities, or subscribe to a service here.',
   },
   privacy: {
     title: 'Privacy',

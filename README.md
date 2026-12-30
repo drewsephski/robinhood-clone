@@ -1,6 +1,6 @@
-# Robinhood paper trading
+# Robinhood investing simulator
 
-This independent Expo project uses [Better Auth for Expo](https://better-auth.com/docs/integrations/expo) for paper trading sessions. The login route never connects to brokerage accounts.
+This independent Expo project uses [Better Auth for Expo](https://better-auth.com/docs/integrations/expo) for account sessions. The login route never connects to brokerage accounts.
 
 ## Get started
 
@@ -16,7 +16,7 @@ This independent Expo project uses [Better Auth for Expo](https://better-auth.co
    (umask 077 && printf 'BETTER_AUTH_SECRET=%s\nBETTER_AUTH_URL=http://localhost:8081\n' "$(openssl rand -hex 32)" > .env.local)
    ```
 
-3. Initialize the private local Postgres socket and launch the paper worker.
+3. Initialize the private local Postgres socket and launch the market worker.
 
    ```sh
    pnpm auth:migrate
@@ -33,7 +33,7 @@ After the first sign-in, the welcome screen shows sample Gold benefits. Close an
 
 Use Activity to review transactions, fills and pending orders. Select Buying power for simulated transfers. Open an instrument to set alerts, schedule recurring buys, or review a market or limit order. Watchlists and prediction picks stay local. Portfolio values and orders synchronize for the same authenticated identity.
 
-Read the [operations and migration guide](docs/paper-trading.md) and [architecture and provider review](docs/trading-research.md). Run `pnpm test` with the local database started, and `pnpm paper:audit` to reconcile the current database.
+Read the [operations and migration guide](docs/paper-trading.md) and [architecture and provider review](docs/trading-research.md). Run `pnpm test` with the local database started, and `pnpm paper:audit` to reconcile the current database. Run `pnpm stress:paper` for the isolated load suite. See the [readiness audit](docs/production-readiness.md) before hosting.
 
 ## Authentication configuration
 

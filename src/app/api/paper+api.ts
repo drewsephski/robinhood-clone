@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { assets, periods } from '../../trading/catalog.ts';
+import { revision } from '../../server/paper/revisions.ts';
+import { Busy } from '../../server/paper/admission.ts';
+import { admit } from '../../server/paper/limits.ts';
 import { auth } from '../../server/auth.ts';
 import { db } from '../../server/paper/db.ts';
 import { accountRequest, latest } from '../../server/paper/accounts.ts';
@@ -33,20 +36,22 @@ async function handle(req: Request) {
     if (!session || req.headers.get('x-paper-user') !== session.user.id)
       return json({ error: 'Sign in again to continue.' }, 401);
     const owner = session.user.id;
+    const origin = req.headers.get('origin');
+    if (
+      (origin &&
+        origin !== new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:8081').origin) ||
+      req.headers.get('sec-fetch-site') === 'cross-site'
+    )
+      return json({ error: 'Untrusted origin.' }, 403);
+    if (!admit(owner, req.method === 'POST' ? 2 : 1)) return limited();
     if (req.method === 'POST') {
-      const origin = req.headers.get('origin');
-      if (
-        origin &&
-        origin !== new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:8081').origin
-      )
-        return json({ error: 'Untrusted origin.' }, 403);
       if (
         req.headers.get('content-type')?.split(';')[0] !== 'application/json' ||
         Number(req.headers.get('content-length')) > 24000
       )
         return json({ error: 'Invalid request.' }, 400);
-      const { account, legacy, action } = await readBody(req);
-      return json(await accountRequest(owner, account, legacy, action));
+      const { account, legacy, action, compact } = await readBody(req);
+      return json(await accountRequest(owner, account, legacy, action, compact));
     }
     const params = new URL(req.url).searchParams;
     const account = accountSchema.parse(params.get('account'));
@@ -55,7 +60,10 @@ async function handle(req: Request) {
     );
     if (!row) return json({ error: 'Open this portfolio first.' }, 404);
     const type = params.get('type');
-    if (type === 'stream') return stream(req, row.id);
+    if (type === 'stream') {
+      const slot = admit(owner, 2, true);
+      return slot ? stream(req, row.id, owner, slot.release) : limited();
+    }
     if (type === 'history') {
       const offset = z.coerce.number().int().nonnegative().parse(params.get('offset'));
       const legacy =
@@ -64,7 +72,11 @@ async function handle(req: Request) {
               sql`select fill from legacy_fill where account=${row.id} order by ordinal`,
             )
           : [];
-      const orderId = params.get('orderId');
+      const orderId = z
+        .string()
+        .regex(/^[a-zA-Z0-9-]{12,110}$/)
+        .nullable()
+        .parse(params.get('orderId'));
       const [order] = orderId
         ? await db.execute(
             sql`select ticket from paper_order where account=${row.id} and id=${orderId}`,
@@ -82,19 +94,20 @@ async function handle(req: Request) {
       const asset = assets.find((a) => a.ticker === symbol);
       if (!asset) throw new Invalid('Unknown instrument.');
       const f = await latest();
-      return json(await candles(symbol, f.source, since(range, f.clock, asset.crypto)));
+      return json(await candles(symbol, f.source, since(range, f.clock, asset.crypto), f.clock));
     }
     return json(await timeline(row.id, since(range, Date.now(), account === 'Crypto')));
   } catch (error) {
+    if (error instanceof Busy) return limited();
     if (error instanceof Invalid) return json({ error: error.message }, 422);
     if (error instanceof z.ZodError || error instanceof SyntaxError)
-      return json({ error: 'Invalid paper trading request.' }, 400);
+      return json({ error: 'Invalid portfolio request.' }, 400);
     console.error('Paper API failed', error instanceof Error ? error.name : 'unknown');
-    return json({ error: 'Portfolio unavailable. Check the paper server and market worker.' }, 503);
+    return json({ error: 'Your portfolio is temporarily unavailable. Try again shortly.' }, 503);
   }
 }
 
-let cache: Promise<Awaited<ReturnType<typeof latest>>> | undefined;
+let cache: Promise<string> | undefined;
 let validUntil = 0;
 async function batch() {
   if (cache && validUntil > Date.now()) return cache;
@@ -105,34 +118,49 @@ async function batch() {
       symbol: string;
       prices: number[];
     }>(sql`select i.symbol,array_agg(b.close::float8 order by time) as prices from instrument i cross join lateral
-      (select time,close from market_bar where symbol=i.symbol and source=${frame.source} and time>=${frame.clock - 86400000} order by time desc limit 42) b group by i.symbol`);
+      (select time,close from market_bar where symbol=i.symbol and source=${frame.source} and time>=${frame.clock - 86400000} and time<=${frame.clock} order by time desc limit 42) b group by i.symbol`);
     for (const b of bars) frame.quotes[b.symbol].spark = b.prices;
-    return frame;
+    return JSON.stringify(frame);
   })();
   return cache;
 }
 
-function stream(req: Request, id: string) {
+function limited() {
+  return Response.json(
+    { error: 'Too many requests. Try again shortly.' },
+    { status: 429, headers: { 'Retry-After': '5', 'Cache-Control': 'private, no-store' } },
+  );
+}
+function stream(req: Request, id: string, owner: string, release: () => void) {
   const encode = new TextEncoder();
   let stopped = false;
   const end = Date.now() + 25000;
   const body = new ReadableStream({
     async pull(controller) {
-      if (stopped || req.signal.aborted || Date.now() > end) {
-        controller.close();
-        return;
+      try {
+        if (
+          stopped ||
+          req.signal.aborted ||
+          Date.now() > end ||
+          (await auth.api.getSession({ headers: req.headers }))?.user.id !== owner
+        ) {
+          release();
+          controller.close();
+          return;
+        }
+        const [frame, version] = await Promise.all([batch(), revision(id)]);
+        if (!stopped && !req.signal.aborted)
+          controller.enqueue(
+            encode.encode(`data: {"frame":${frame},"revision":${JSON.stringify(version)}}\n\n`),
+          );
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      } catch (error) {
+        release();
+        controller.error(error);
       }
-      const [frame, [row]] = await Promise.all([
-        batch(),
-        db.execute(sql`select state->'revision' as revision from paper_account where id=${id}`),
-      ]);
-      if (!stopped)
-        controller.enqueue(
-          encode.encode('data: ' + JSON.stringify({ frame, revision: row.revision }) + '\n\n'),
-        );
-      await new Promise((resolve) => setTimeout(resolve, 1000));
     },
     cancel() {
+      release();
       stopped = true;
     },
   });

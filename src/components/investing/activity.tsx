@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import type { Command, Rule, Ticket, Transaction } from '../../trading/types';
 import { priceLabel } from '../../trading/math';
@@ -26,21 +26,22 @@ type Props = { portfolio: PortfolioStore };
 function useAction({ send }: PortfolioStore) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState({ key: requestKey(), payload: '' });
+  const attempt = useRef({ key: '', payload: '', inFlight: false });
   async function run(c: Command, success?: () => void) {
-    if (busy) return;
+    if (attempt.current.inFlight) return;
     const payload = JSON.stringify(c);
-    const key = payload === attempt.payload ? attempt.key : requestKey();
-    setAttempt({ key, payload });
+    const key = payload === attempt.current.payload ? attempt.current.key : requestKey();
+    attempt.current = { key, payload, inFlight: true };
     setBusy(true);
     setError('');
     try {
       await send(c, key);
-      setAttempt({ key: requestKey(), payload: '' });
+      attempt.current.payload = '';
       success?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Please try again.');
     } finally {
+      attempt.current.inFlight = false;
       setBusy(false);
     }
   }
@@ -67,7 +68,10 @@ export function Activity({ portfolio }: Props) {
     let current = true;
     query<Page>('type=history&offset=' + offset + (id ? '&orderId=' + id : ''))
       .then((result) => {
-        if (current) setData(result);
+        if (current) {
+          setData(result);
+          setError('');
+        }
       })
       .catch((e) => {
         if (current) setError(e.message);
@@ -82,11 +86,7 @@ export function Activity({ portfolio }: Props) {
     setData(undefined);
     setError('');
   }
-  const ticket =
-    book.pending.find((o) => o.id === id) ??
-    book.orders.find((o) => o.id === id) ??
-    data?.ticket ??
-    selected;
+  const ticket = book.pending.find((o) => o.id === id) ?? data?.ticket ?? selected;
   const more = data && (data.transactions.length === 25 || (!ticket && data.orders.length === 25));
   const orders =
     offset === 0
@@ -97,7 +97,7 @@ export function Activity({ portfolio }: Props) {
       : (data?.orders ?? []);
   return (
     <>
-      <Text style={s.note}>{book.account} · Paper trading</Text>
+      <Text style={s.note}>{book.account} · Demo account</Text>
       {feedback}
       {ticket ? (
         <>
@@ -215,7 +215,13 @@ export function Controls({
         : { type: 'rule', kind, input, symbol: symbol! };
     void run(command, () => {
       setInput('');
-      setNotice(cash ? 'Paper cash updated.' : 'Saved to this paper account.');
+      setNotice(
+        cash
+          ? 'Cash balance updated.'
+          : alert
+            ? 'Price alert created.'
+            : 'Recurring buy scheduled.',
+      );
     });
   }
   return (
@@ -225,8 +231,8 @@ export function Controls({
         <>
           <Text style={s.note}>
             {cash
-              ? 'Simulated transfers only. No money moves.'
-              : symbol + ' · In-app price alert or recurring paper purchase'}
+              ? 'No money moves to or from a bank.'
+              : symbol + (alert ? ' · In-app price alert' : ' · Recurring buy with demo funds')}
           </Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {options.map((k) => (
@@ -266,7 +272,9 @@ export function Controls({
           >
             <Text style={s.buttonLabel}>
               {cash
-                ? (kind === 'deposit' ? 'Deposit' : 'Withdraw') + ' paper cash'
+                ? kind === 'deposit'
+                  ? 'Deposit cash'
+                  : 'Withdraw cash'
                 : alert
                   ? 'Create alert'
                   : 'Schedule ' + kind.toLowerCase() + ' buy'}

@@ -7,6 +7,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+const appName = 'Investing demo';
 const origin = new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:8081');
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret || secret.length < 32)
@@ -24,7 +25,7 @@ function openDatabase() {
 const database = (runtime.summitDb ??= openDatabase());
 
 export const auth = betterAuth({
-  appName: 'Robinhood · Paper trading',
+  appName,
   baseURL: origin.origin,
   secret,
   database,
@@ -35,20 +36,27 @@ export const auth = betterAuth({
       welcomeDismissed: { type: 'boolean', required: false, defaultValue: false },
     },
   },
+  // Direct clients must not be able to choose their rate-limit bucket.
+  // Only opt in behind a proxy that overwrites X-Real-IP on every request.
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: process.env.BETTER_AUTH_TRUST_PROXY === '1' ? ['x-real-ip'] : [],
+    },
+  },
   rateLimit: { enabled: true, storage: 'database' },
   plugins: [
     expo(),
     anonymous({ generateName: () => 'Guest' }),
     passkey({
       rpID: origin.hostname,
-      rpName: 'Robinhood · Paper trading',
+      rpName: appName,
       origin: origin.origin,
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       registration: {
         requireSession: false,
         resolveUser() {
           const id = crypto.randomUUID();
-          return { id, name: `Practice ${id.slice(0, 8)}` };
+          return { id, name: `Portfolio ${id.slice(0, 8)}` };
         },
         async afterVerification({ ctx, user }) {
           // A returning session already has an identity. Never link by a client-supplied name.

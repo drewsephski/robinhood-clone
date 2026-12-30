@@ -16,6 +16,9 @@ export const apiOrigin =
 
 export const authClient = createAuthClient({
   baseURL: apiOrigin || undefined,
+  // Bound a stalled native session lookup when the device comes back online.
+  // Web passkey ceremonies keep their own timeout.
+  fetchOptions: Platform.OS === 'web' ? undefined : { timeout: 15000 },
   plugins: [
     anonymousClient(),
     inferAdditionalFields<typeof auth>(),

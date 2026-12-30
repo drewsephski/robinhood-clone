@@ -1,4 +1,4 @@
-# Paper trading decisions
+# Trading simulator design decisions
 
 Review date 2026-12-30. The app is an MIT Expo 58 project. It already had passkeys and anonymous sessions in Node SQLite, web server output, local watchlists, and a cent-based mock portfolio. A trade rewrote a device string after a revision comparison. Restore required the original fixed equity and discarded all but eight receipts. The dashboard chart interpolated hand-authored changes independently of the book.
 

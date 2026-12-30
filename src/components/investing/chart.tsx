@@ -1,9 +1,15 @@
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useQuote, type PortfolioStore } from './use-portfolio';
 import { useChart } from './use-chart';
 import { Slide } from '@/components/slide';
 import { Arrow } from '@/components/arrow';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
@@ -87,6 +93,23 @@ export function Chart({
   );
   const last = values.length - 1;
   const current = Math.min(index ?? last, last);
+  // Preserve the same fully opaque text node across ticks, even if the UI
+  // thread drops frames. Scrubbing should track the finger without easing.
+  const displayValue = money(values[current]);
+  const previous = useRef(values[current]);
+  const offset = useSharedValue(0);
+  const currentValue = values[current];
+  useEffect(() => {
+    const prior = previous.current;
+    previous.current = currentValue;
+    if (reduced || index !== null || money(prior) === displayValue) {
+      offset.set(0);
+      return;
+    }
+    offset.set(currentValue > prior ? 2 : -2);
+    offset.set(withTiming(0, { duration: 160, easing: Easing.bezier(0.23, 1, 0.32, 1) }));
+  }, [currentValue, displayValue, index, offset, reduced]);
+  const priceMotion = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
   const point = points[current];
   const start = samples[0],
     end = samples[current];
@@ -158,18 +181,16 @@ export function Chart({
     <View>
       <View style={s.row}>
         <Animated.Text
-          key={index === null ? money(values[current]) : 'scrub'}
-          entering={reduced || index !== null ? undefined : FadeIn.duration(135)}
           accessibilityRole="header"
           numberOfLines={1}
           adjustsFontSizeToFit
-          style={[styles.value, { fontSize: wide ? 42 : screen < 365 ? 24 : 32 }]}
+          style={[styles.value, priceMotion, { fontSize: wide ? 42 : screen < 365 ? 24 : 32 }]}
         >
-          {money(values[current])}
+          {displayValue}
         </Animated.Text>
         {onBreakdown && (
           <Pressable accessibilityRole="button" onPress={onBreakdown} style={s.badge}>
-            <Text style={s.tag}>Paper trading</Text>
+            <Text style={s.tag}>Breakdown</Text>
           </Pressable>
         )}
       </View>
@@ -186,12 +207,9 @@ export function Chart({
       </View>
       <View style={[s.row, { marginTop: 7, flexWrap: 'wrap' }]}>
         <Text style={s.note}>
-          {market.source === 'replay'
-            ? 'Replay'
-            : market.source === 'alpaca'
-              ? 'Alpaca'
-              : 'Simulated'}{' '}
-          · {status.stale ? 'Stale' : status.openNow ? 'Open' : 'Closed'}
+          {market.source === 'replay' ? ' · Replay' : market.source === 'alpaca' ? ' · Alpaca' : ''}
+          {' · '}
+          {status.stale ? 'Quotes stale' : status.openNow ? 'Market open' : 'Market closed'}
           {market.source === 'replay' ? ' · ' + new Date(market.clock).toLocaleString() : ''}
         </Text>
         {quote ? (

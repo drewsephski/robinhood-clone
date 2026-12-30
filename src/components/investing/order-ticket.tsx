@@ -119,7 +119,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                 {side} {dollars ? money(Number(input)) : input + ' ' + quantity.toLowerCase()} of{' '}
                 {ticker}
               </Text>
-              <Detail label="Paper account" value={account} />
+              <Detail label="Demo account" value={account} />
               <Detail
                 label={order.limit ? 'Limit' : 'Market estimate'}
                 value={priceLabel(preview.price)}
@@ -140,12 +140,12 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                   )}
                   <Detail label="Buying power" value={money(power / 100)} />
                   <Text selectable style={s.note}>
-                    {receipt.id}
+                    Order ID · {receipt.id}
                   </Text>
                   <Text style={s.note}>
                     {receipt.reason ??
                       (receipt.status === 'Filled'
-                        ? 'Your paper portfolio has been updated.'
+                        ? 'Your portfolio has been updated.'
                         : 'Track or cancel this order under Activity.')}
                   </Text>
                 </>
@@ -160,9 +160,10 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                     <Detail label="Available after hold" value={money(preview.cashAfter / 100)} />
                   )}
                   <Text style={s.note}>
-                    {!q.openNow ? 'Queued until the next session. ' : ''}Paper fills use the{' '}
-                    {buying ? 'ask' : 'bid'} plus simulated slippage.{' '}
-                    {order.limit ? 'Only your limit or better.' : 'Actual prices may change.'}{' '}
+                    {!q.openNow ? 'Queued until the next session. ' : ''}
+                    {order.limit
+                      ? 'Your order can only fill at your limit price or better.'
+                      : `The estimate uses the ${buying ? 'ask' : 'bid'} price with slippage. The final price may vary.`}{' '}
                     {!buying && dollars
                       ? 'The dollar amount converts to shares at submission.'
                       : ''}
@@ -219,7 +220,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <Detail label="Paper account" value={account} />
+              <Detail label="Demo account" value={account} />
               <View style={s.row}>
                 <Pressable
                   accessibilityRole="button"

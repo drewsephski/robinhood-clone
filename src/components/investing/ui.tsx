@@ -164,10 +164,9 @@ export const s = StyleSheet.create({
     borderRadius: 30,
     paddingHorizontal: 11,
     paddingVertical: 8,
-    backgroundColor: '#ffda81',
-    backgroundImage: 'linear-gradient(110deg,#ffc65c,#ffe7ac)',
+    backgroundColor: '#f3f5f6',
   },
-  tag: { fontSize: 12, color: '#211802', fontWeight: '700' },
+  tag: { fontSize: 13, color: '#090a0a', fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   item: {
     flexDirection: 'row',

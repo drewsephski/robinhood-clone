@@ -20,20 +20,34 @@ const delay =
       : 1000;
 if (!Number.isInteger(delay) || delay < 250 || delay > 10000)
   throw Error('Replay interval must be 250–10000 ms.');
+if (prior && prior.source !== mode) throw Error('Use a separate database for each feed');
 let backoff = delay;
+// Complete a published tick before advancing a tape. Each ticket stores its last fill tick.
+let retry = !!prior;
 console.log('Paper market running', mode);
 try {
   while (!stopping) {
     const start = Date.now();
     await lease`select 1`;
     try {
-      const frame = await feed(start, prior);
-      await publish(frame, prior);
-      prior = frame;
-      await work(frame);
+      if (!retry) {
+        const frame = await feed(start, prior);
+        await publish(frame, prior);
+        prior = frame;
+      }
+      retry = true;
+      // Replay time is frozen during downtime. Never revive a stale real-time quote.
+      await work(mode === 'replay' ? { ...prior, time: start } : prior);
+      retry = false;
       backoff = delay;
     } catch (e) {
       console.error('Market paused', e instanceof Error ? e.message.split('\n')[0] : 'feed error');
+      // Expiration and reservation release must continue through provider outages.
+      if (!retry && prior && mode !== 'replay') {
+        await work({ ...prior, paused: true }).catch(() => console.error('Expiry pass failed'));
+      }
+      // A broken account must not freeze unrelated simulated/live accounts.
+      if (mode !== 'replay') retry = false;
       backoff = Math.min(60000, backoff * 2);
     }
     await sleep(Math.max(100, backoff - (Date.now() - start)));

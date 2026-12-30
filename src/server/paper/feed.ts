@@ -59,6 +59,7 @@ function noise(seed: number, t: number) {
 }
 export function simulate(time: number, prior?: Frame): Frame {
   time = Math.floor(time / 1000) * 1000;
+  if (prior?.source === 'simulated' && prior.time === time) return prior;
   const quotes: Quotes = {};
   for (const [i, a] of assets.entries()) {
     const t = time / 1000,
@@ -114,14 +115,23 @@ async function live(time: number, prior?: Frame): Promise<Frame> {
   const quotes: Quotes = {};
   for (const a of assets) {
     const raw = snapshot.safeParse(a.crypto ? crypto[a.ticker + '/USD'] : stocks[a.ticker]);
-    if (!raw.success || raw.data.latestQuote.bp > raw.data.latestQuote.ap) {
-      const old = prior?.source === 'alpaca' ? prior.quotes[a.ticker] : undefined;
+    const old = prior?.source === 'alpaca' ? prior.quotes[a.ticker] : undefined;
+    if (
+      !raw.success ||
+      raw.data.latestQuote.bp > raw.data.latestQuote.ap ||
+      raw.data.dailyBar.l > raw.data.dailyBar.h
+    ) {
       if (!old) throw Error('Missing or crossed snapshot for ' + a.ticker);
       quotes[a.ticker] = { ...old, stale: true };
       continue;
     }
     const { latestQuote: q, latestTrade: t, dailyBar: b, prevDailyBar: p } = raw.data;
     const stamp = Date.parse(q.t);
+    const stale = Math.abs(time - stamp) > 30000 || Math.abs(time - Date.parse(t.t)) > 30000;
+    if (old && (stale || stamp < old.time)) {
+      quotes[a.ticker] = { ...old, stale: true };
+      continue;
+    }
     quotes[a.ticker] = {
       last: t.p,
       bid: q.bp,
@@ -133,7 +143,7 @@ async function live(time: number, prior?: Frame): Promise<Frame> {
       previous: p.c,
       time: stamp,
       ...session(time, !!a.crypto),
-      stale: Math.abs(time - stamp) > 30000,
+      stale,
     };
   }
   return { source: 'alpaca', time, clock: time, quotes, liquidity, slippage };
@@ -176,17 +186,25 @@ export function provider() {
   return mode === 'alpaca' ? live : simulate;
 }
 
+// Do not mutate the publisher's checkpoint or a frame shared by concurrent account tasks.
 export function freshness(frame: Frame, now: number): Frame {
-  if (now - frame.time > 12000 || now < frame.time - 5000 || frame.paused) {
-    for (const q of Object.values(frame.quotes)) q.stale = true;
+  const stale = now - frame.time > 12000 || now < frame.time - 5000 || !!frame.paused;
+  const replaying = frame.source === 'replay';
+  const regular = session(now, always && frame.source === 'simulated');
+  const continuous = session(now, true);
+  const quotes: Quotes = {};
+  for (const a of assets) {
+    const q = frame.quotes[a.ticker];
+    const hours = a.crypto ? continuous : regular;
+    quotes[a.ticker] = {
+      ...q,
+      ...(replaying ? {} : hours),
+      stale:
+        stale ||
+        q.stale ||
+        (!replaying && hours.openNow && !q.openNow) ||
+        (frame.source === 'alpaca' && now - q.time > 30000),
+    };
   }
-  if (frame.source !== 'replay') {
-    frame.clock = now;
-    for (const a of assets) {
-      const q = frame.quotes[a.ticker];
-      Object.assign(q, session(now, !!a.crypto || (always && frame.source === 'simulated')));
-      if (frame.source === 'alpaca' && now - q.time > 30000) q.stale = true;
-    }
-  }
-  return frame;
+  return { ...frame, clock: replaying ? frame.clock : now, quotes };
 }

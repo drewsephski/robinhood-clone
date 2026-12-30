@@ -16,5 +16,5 @@ export const actions = {
 } as const;
 
 export const signup = '/login?mode=signup';
-export const description = 'Trade stocks, ETFs, and crypto in one place.';
-export const notice = 'Independent paper trading app. Not affiliated with Robinhood.';
+export const description = 'Explore stocks, ETFs, and crypto in one place.';
+export const notice = 'Independent investing demo. Not affiliated with Robinhood.';

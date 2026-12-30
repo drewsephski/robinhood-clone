@@ -8,14 +8,18 @@ import type { State } from '../../trading/types.ts';
 export class Invalid extends Error {}
 export const accountSchema = z.enum(Object.keys(accounts) as Account[]);
 const symbol = z.string().refine((s) => assets.some((a) => a.ticker === s));
-const input = z.string().max(24);
+const input = z
+  .string()
+  .max(24)
+  .trim()
+  .regex(/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/);
 const key = z.string().regex(/^[a-zA-Z0-9-]{12,80}$/);
 const order = z.object({
   side: z.enum(['Buy', 'Sell']),
   mode: z.enum(['Dollars', 'Shares']),
   input,
   symbol,
-  limit: input,
+  limit: z.union([input, z.literal('')]),
   tif: z.enum(['Day', 'GTC']),
 });
 const command = z.discriminatedUnion('type', [
@@ -33,6 +37,7 @@ const command = z.discriminatedUnion('type', [
 ]);
 export const bodySchema = z.object({
   account: accountSchema,
+  compact: z.boolean().optional(),
   legacy: z.string().max(16000).nullable().optional(),
   action: z.object({ key: key.refine((k) => !k.startsWith('schedule-')), command }).optional(),
 });

@@ -34,7 +34,7 @@ export default function AccountScreen({ children }: { children: ReactNode }) {
   return (
     <main className="account-page">
       <Head>
-        <title>Robinhood | Paper trading</title>
+        <title>Investing demo | Account</title>
       </Head>
       <div className="account-art">
         <Contours />
@@ -42,7 +42,7 @@ export default function AccountScreen({ children }: { children: ReactNode }) {
           <Arrow direction="left" /> Back
         </Link>
       </div>
-      <section aria-label="Paper trading account" className="account-body">
+      <section aria-label="Account access" className="account-body">
         <div className="account-content">
           <img className="account-wordmark" src="/robinhood/brandmark.svg" alt="Robinhood" />
           {children}

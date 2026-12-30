@@ -84,6 +84,9 @@ export type State = {
   revision: number;
   pending: Ticket[];
   rules: Rule[];
+  // Signed fractional cents carried across settlements, including canceled orders.
+  rounding?: Partial<Record<Side, number>>;
+  liquidityUsed?: Record<string, { tick: number; units: number }>;
 };
 export type AccountView = State & {
   account: Account;

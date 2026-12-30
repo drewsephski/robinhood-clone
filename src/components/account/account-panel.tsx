@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { notice } from '@/constants/landing';
 import { Slide } from '@/components/slide';
 import type { Action, useAccount } from './use-account';
 
@@ -60,8 +61,10 @@ export function AccountPanel({ account }: Props) {
       </Text>
       <Text style={styles.subtitle}>
         {registering
-          ? 'Create a separate passkey for your paper trading portfolio.'
-          : 'Open your paper trading portfolio with a passkey or continue as a guest.'}
+          ? 'Create a passkey to save your portfolio.'
+          : passkeys
+            ? 'Sign in to view your portfolio or continue as a guest.'
+            : 'Continue as a guest to explore the app.'}
       </Text>
       <View style={styles.stack}>
         {passkeys &&
@@ -103,11 +106,12 @@ export function AccountPanel({ account }: Props) {
       <Reveal visible={help}>
         <Text style={styles.body}>
           {passkeys
-            ? 'Use the passkey you created for paper trading. Brokerage passkeys won’t work here. '
+            ? 'Use the passkey you created here. Brokerage passkeys won’t work. '
             : 'You can create a passkey on the web. '}
           Guest access needs no account. Sessions last up to 30 days.
         </Text>
       </Reveal>
+      <Text style={styles.body}>{notice}</Text>
     </Slide>
   );
 }
