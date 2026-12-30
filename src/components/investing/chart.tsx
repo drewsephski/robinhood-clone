@@ -17,12 +17,25 @@ import {
 } from './market';
 import { green, Icon, muted, orange, Row, s, Sheet } from './ui';
 
-export function Sparkline({ asset, compact = false }: { asset: Asset; compact?: boolean }) {
-  const { points, path } = plot(series(asset, '1D', 42), compact ? 43 : 96, 40, 4);
+export function Sparkline({
+  asset,
+  compact = false,
+  width = 96,
+}: {
+  asset: Asset;
+  compact?: boolean;
+  width?: number;
+}) {
+  const { points, path } = plot(
+    series(asset, '1D', width === 96 ? 42 : 90),
+    compact ? 43 : width,
+    40,
+    4,
+  );
   return (
-    <Svg width={96} height={40}>
+    <Svg width={width} height={40}>
       <Line
-        x2={96}
+        x2={width}
         y1={points[0].y}
         y2={points[0].y}
         stroke="#a9b3b9"
@@ -31,7 +44,7 @@ export function Sparkline({ asset, compact = false }: { asset: Asset; compact?: 
       />
       <Path
         d={path}
-        strokeWidth={1.15}
+        strokeWidth={width > 96 ? 1.6 : 1.15}
         stroke={asset.change >= 0 ? green : orange}
         fill="none"
         strokeLinejoin="round"

@@ -10,6 +10,7 @@ import { Chart } from './chart';
 import { type Account, type Asset, money, percent, total } from './market';
 import { OrderTicket } from './order-ticket';
 import { useWatchlist } from './quotes';
+import { NewsSheet } from './market-news';
 import { stockData } from './stock-data';
 import { formatShares, mark, shares, type Book } from './trading';
 import { green, line, muted, orange, s, Sheet } from './ui';
@@ -116,15 +117,7 @@ function Research({ asset }: { asset: Asset }) {
           Prices, statistics and news are simulated for paper trading.
         </Text>
       </View>
-      {article && (
-        <Sheet title={article.source} close={() => setArticle(null)}>
-          <Text style={s.note}>
-            {asset.ticker} · {article.time} ago · Simulated news
-          </Text>
-          <Text style={s.heading}>{article.headline}</Text>
-          <Text style={[s.text, { lineHeight: 26 }]}>{article.body}</Text>
-        </Sheet>
-      )}
+      {article && <NewsSheet story={article} asset={asset} close={() => setArticle(null)} />}
     </>
   );
 }

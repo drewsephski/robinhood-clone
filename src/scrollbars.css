@@ -100,3 +100,8 @@
   max-height: calc(100dvh - 120px);
   overflow-y: auto;
 }
+
+/* The search field uses a focus ring around the entire pill. */
+#asset-search:focus {
+  outline: none;
+}

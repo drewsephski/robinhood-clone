@@ -114,11 +114,25 @@ const briefs: Record<string, [number, string, string]> = {
   ],
 };
 
+const published: Record<string, string> = {
+  NVDA: '1h',
+  BTC: '2h',
+  TSLA: '3h',
+  MSFT: '4h',
+  VOO: '5h',
+  AMZN: '6h',
+};
+
+export function marketBrief(asset: Asset) {
+  const [, headline, body] = briefs[asset.ticker];
+  return { source: 'Market Brief', time: published[asset.ticker] ?? '1h', headline, body };
+}
+
 export function stockData(asset: Asset) {
   const { ticker, price, name, change, crypto } = asset;
   const day = series(asset, '1D');
   const year = series(asset, '1Y');
-  const [base, headline, body] = briefs[ticker];
+  const [base] = briefs[ticker];
   const volume = (n: number) =>
     crypto ? Math.round(n).toLocaleString('en-US') : n.toFixed(2) + 'M';
   const average = base * (1 + change / 12);
@@ -135,7 +149,7 @@ export function stockData(asset: Asset) {
     ['Average volume', volume(average)],
   ];
   const news = [
-    { source: 'Market Brief', time: '1h', headline, body },
+    marketBrief(asset),
     {
       source: 'Closing Bell',
       time: '3h',

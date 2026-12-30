@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,7 +11,8 @@ import { usePortfolio } from './use-portfolio';
 import { Chart } from './chart';
 import { Highlights } from './highlights';
 import { type Account, type Asset, assets, money, total } from './market';
-import { Quotes, Search, useWatchlist, Watchlist } from './quotes';
+import { Discover, SearchBar } from './discover';
+import { Quotes, useWatchlist, Watchlist } from './quotes';
 import { Icon, line, muted, Row, s, Sheet } from './ui';
 
 const tabs = ['Investing', 'Crypto', 'Search', 'Lists', 'Account'] as const;
@@ -155,7 +156,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
-  const params = useLocalSearchParams<{ tab?: string; portfolio?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; portfolio?: string; q?: string }>();
   const tab = tabs.find((t) => t === params.tab) ?? 'Investing';
   const portfolio = portfolios.find((p) => p === params.portfolio) ?? 'Investing';
   const account: Account =
@@ -164,7 +165,15 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
   const cash = book.cash / 100;
   const positions = book.positions;
   const [panel, setPanel] = useState<Panel | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
+  function changeQuery(text: string) {
+    if (params.q && !text) router.setParams({ q: undefined });
+    setQuery(text);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
   function openAsset(asset: Asset) {
+    if (tab === 'Search' && (params.q ?? '') !== query) router.setParams({ q: query });
     router.push({ pathname: '/stocks/[symbol]', params: { symbol: asset.ticker, account } });
   }
   const watch = useWatchlist(user.id);
@@ -177,7 +186,9 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
   }
   function select(next: Tab) {
     close();
+    if (next !== 'Search') setQuery('');
     router.setParams({
+      q: undefined,
       tab: next,
       portfolio: next === 'Search' && portfolio === 'Roth IRA' ? portfolio : 'Investing',
     });
@@ -205,19 +216,34 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
           >
             <Icon name="menu" />
           </Pressable>
-          {tab === 'Investing' || tab === 'Lists' ? (
+          {tab === 'Search' ? (
+            <>
+              {wide && (
+                <Text accessibilityRole="header" style={[s.heading, { marginHorizontal: 16 }]}>
+                  Discover
+                </Text>
+              )}
+              <SearchBar query={query} change={changeQuery} />
+            </>
+          ) : tab === 'Investing' || tab === 'Lists' ? (
             <PortfolioTabs portfolio={portfolio} />
           ) : (
             <Text style={[s.text, s.bold]}>Robinhood</Text>
           )}
-          {wide && <View style={{ width: 42 }} />}
+          {wide && tab !== 'Search' && <View style={{ width: 42 }} />}
         </View>
         <Slide index={pageIndex}>
-          <ScrollView key={tab + portfolio} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            ref={scroll}
+            key={tab + portfolio}
+            style={{ flex: 1 }}
+            keyboardShouldPersistTaps="handled"
+          >
             <View
               style={[
                 styles.frame,
                 wide && dashboard && styles.columns,
+                wide && tab === 'Search' && { maxWidth: 1160, paddingTop: 24 },
                 { paddingBottom: 124 + insets.bottom },
               ]}
             >
@@ -269,7 +295,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                   )}
                 </>
               ) : tab === 'Search' ? (
-                <Search open={openAsset} />
+                <Discover query={query} open={openAsset} />
               ) : tab === 'Lists' ? (
                 watchlist
               ) : tab === 'Investing' ? (

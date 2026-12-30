@@ -1,6 +1,6 @@
 import { Reveal } from '@/components/reveal';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Zap from 'lucide-react-native/icons/zap';
 import { Arrow } from '@/components/arrow';
 import { readLocal, writeLocal } from './local-data';
@@ -43,7 +43,7 @@ export function Quotes({
   positions,
   watchlist = false,
 }: {
-  items: Asset[];
+  items: readonly Asset[];
   open: OnOpen;
   positions?: Record<string, Position>;
   watchlist?: boolean;
@@ -133,32 +133,6 @@ export function Watchlist({ list, open, add }: { list: Asset[]; open: OnOpen; ad
   );
 }
 
-export function Search({ open }: { open: OnOpen }) {
-  const [q, setQ] = useState('');
-  const items = assets.filter((a) =>
-    (a.ticker + ' ' + a.name).toLowerCase().includes(q.trim().toLowerCase()),
-  );
-  return (
-    <View style={{ gap: 16 }}>
-      <Text style={s.heading}>Search</Text>
-      <TextInput
-        accessibilityLabel="Search assets"
-        placeholder="Search stocks, ETFs & crypto"
-        placeholderTextColor={muted}
-        autoCorrect={false}
-        value={q}
-        onChangeText={setQ}
-        style={styles.input}
-      />
-      {items.length ? (
-        <Quotes items={items} open={open} />
-      ) : (
-        <Text style={s.note}>No matching symbols. Try a different name or ticker.</Text>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   quote: {
     flexDirection: 'row',
@@ -193,12 +167,5 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     paddingVertical: 7,
     overflow: 'hidden',
-  },
-  input: {
-    backgroundColor: '#f1f4f5',
-    fontSize: 16,
-    color: '#080808',
-    padding: 15,
-    borderRadius: 14,
   },
 });
