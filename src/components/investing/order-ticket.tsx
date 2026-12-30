@@ -119,7 +119,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                 {side} {dollars ? money(Number(input)) : input + ' ' + quantity.toLowerCase()} of{' '}
                 {ticker}
               </Text>
-              <Detail label="Demo account" value={account} />
+              <Detail label="Account" value={account} />
               <Detail
                 label={order.limit ? 'Limit' : 'Market estimate'}
                 value={priceLabel(preview.price)}
@@ -220,7 +220,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <Detail label="Demo account" value={account} />
+              <Detail label="Account" value={account} />
               <View style={s.row}>
                 <Pressable
                   accessibilityRole="button"

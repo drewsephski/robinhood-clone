@@ -97,7 +97,7 @@ export function Activity({ portfolio }: Props) {
       : (data?.orders ?? []);
   return (
     <>
-      <Text style={s.note}>{book.account} · Demo account</Text>
+      <Text style={s.note}>{book.account} · Account</Text>
       {feedback}
       {ticket ? (
         <>
@@ -232,7 +232,7 @@ export function Controls({
           <Text style={s.note}>
             {cash
               ? 'Simulated cash transfer'
-              : symbol + (alert ? ' · In-app price alert' : ' · Recurring buy with demo funds')}
+              : symbol + (alert ? ' · In-app price alert' : ' · Recurring buy')}
           </Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {options.map((k) => (

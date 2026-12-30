@@ -20,7 +20,7 @@ const topics = {
   },
   disclosures: {
     title: 'Disclosures',
-    copy: 'This demo uses virtual funds and rewards. Orders stay in the app. You can’t transfer real money, buy securities, or subscribe to a service here.',
+    copy: 'This uses funds and rewards. Orders stay in the app.',
   },
   privacy: {
     title: 'Privacy',

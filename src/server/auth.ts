@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const appName = 'Investing demo';
+const appName = 'Investing';
 const origin = new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:8081');
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret || secret.length < 32)

@@ -251,8 +251,7 @@ export function StockScreen({ userId, asset: base, account }: Props) {
       {disclosure && (
         <Sheet title="How orders work" close={() => setDisclosure(false)}>
           <Text style={s.text}>
-            Demo orders use the quotes shown in the app. Prices can change before an order fills. No
-            money or securities change hands.
+            Prices can change before an order fills.
           </Text>
         </Sheet>
       )}

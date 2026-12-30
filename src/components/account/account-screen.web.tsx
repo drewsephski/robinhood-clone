@@ -34,7 +34,7 @@ export default function AccountScreen({ children }: { children: ReactNode }) {
   return (
     <main className="account-page">
       <Head>
-        <title>Investing demo | Account</title>
+        <title>Investing | Account</title>
       </Head>
       <div className="account-art">
         <Contours />
