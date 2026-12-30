@@ -1,0 +1,112 @@
+.account-page {
+  color: white;
+  background: #000;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  overflow: auto;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+}
+.account-art {
+  position: relative;
+  background: #041524 url('/robinhood/summit.jpg') 88% bottom / auto 70% no-repeat;
+  overflow: hidden;
+}
+.account-art::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: linear-gradient(#041524 30%, transparent 62%);
+}
+.contours {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  mask-image: linear-gradient(transparent 1%, black 30%, transparent 64%);
+}
+.contours g {
+  opacity: 0.46;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contours g {
+    animation: crest 7s ease-in-out infinite;
+  }
+  @keyframes crest {
+    0%,
+    100% {
+      opacity: 0.14;
+      transform: translateY(3px);
+    }
+    50% {
+      opacity: 0.78;
+      transform: translateY(-6px);
+    }
+  }
+}
+.account-page :focus-visible {
+  outline: 2px solid #ccff00;
+  outline-offset: 4px;
+}
+.account-art .account-back {
+  position: absolute;
+  left: clamp(24px, 4vw, 72px);
+  top: clamp(20px, 4vw, 58px);
+  text-decoration: none;
+  color: white;
+  font-weight: 500;
+  padding: 10px 0;
+}
+.account-art .account-back:hover {
+  color: #ccff00;
+}
+.account-body {
+  display: flex;
+  padding: 56px 7vw;
+}
+.account-content {
+  margin: auto;
+  width: 100%;
+  max-width: 440px;
+}
+.summit-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 52px;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+}
+.summit-name svg {
+  color: #ccff00;
+}
+@media (max-width: 800px) {
+  .account-page {
+    display: block;
+  }
+  .account-art {
+    height: clamp(180px, 52vw, 290px);
+    background-position: 70% 56%;
+    background-size: cover;
+  }
+  .account-art::before {
+    background: linear-gradient(transparent 72%, black);
+  }
+  .contours {
+    display: none;
+  }
+  .account-body {
+    padding: 26px 24px 46px;
+  }
+  .summit-name {
+    font-size: 21px;
+    gap: 6px;
+    margin-bottom: 28px;
+  }
+  .summit-name svg {
+    width: 27px;
+  }
+}

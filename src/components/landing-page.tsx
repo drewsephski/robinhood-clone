@@ -1,11 +1,11 @@
+import { Link } from 'expo-router';
 import { Image } from 'expo-image';
 import { type ComponentRef, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ExternalLink } from '@/components/external-link';
-import { description, footerLinks, navigation, notice, signup, stores } from '@/constants/landing';
+import { actions, description, footerLinks, navigation, notice, signup } from '@/constants/landing';
 
 const lime = '#ccff00';
 
@@ -35,10 +35,10 @@ function Download({ width }: { width: number }) {
         Robinhood in{'\n'}your pocket.
       </Text>
       <View style={styles.stores}>
-        {Object.entries(stores).map(([label, href]) => (
-          <ExternalLink key={label} href={href} style={styles.store}>
-            {label} ↗
-          </ExternalLink>
+        {Object.entries(actions).map(([label, href]) => (
+          <Link key={label} href={href} style={styles.store}>
+            {label} →
+          </Link>
         ))}
       </View>
       <View style={{ width, height: width * 0.86, overflow: 'hidden' }}>
@@ -84,9 +84,9 @@ export default function LandingPage() {
         />
         <View style={styles.row}>
           <Wordmark />
-          <Pressable accessibilityRole="button" onPress={showApp} style={styles.outline}>
-            <Text style={styles.light}>Get the app ↓</Text>
-          </Pressable>
+          <Link href="/login" style={[styles.light, styles.outline]}>
+            Sign in
+          </Link>
         </View>
         <View style={[styles.intro, { marginTop: height * 0.065 }]}>
           <Text
@@ -99,9 +99,9 @@ export default function LandingPage() {
             Investing for{'\n'}everyone<Text style={{ color: lime }}>.</Text>
           </Text>
           <Text style={styles.description}>{description}</Text>
-          <ExternalLink href={signup} style={styles.primary}>
-            Get started ↗
-          </ExternalLink>
+          <Link href={signup} style={styles.primary}>
+            Get started →
+          </Link>
         </View>
         <View style={[styles.row, { marginTop: 'auto' }]}>
           <Pressable accessibilityRole="button" onPress={showApp} hitSlop={10}>
@@ -115,9 +115,9 @@ export default function LandingPage() {
         <Wordmark />
         <View style={styles.links}>
           {Object.entries({ ...navigation, ...footerLinks }).map(([label, href]) => (
-            <ExternalLink key={label} href={href} style={styles.light}>
+            <Link key={label} href={href} style={styles.light}>
               {label}
-            </ExternalLink>
+            </Link>
           ))}
         </View>
         <Text style={styles.small}>{notice}</Text>

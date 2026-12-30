@@ -38,6 +38,10 @@
   display: flex;
   gap: 3.5vw;
 }
+.landing nav a {
+  font: inherit;
+  letter-spacing: inherit;
+}
 .landing .pill {
   border-radius: 100px;
   padding: 0.65em 1.23em;

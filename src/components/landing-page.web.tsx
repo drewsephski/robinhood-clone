@@ -1,7 +1,8 @@
+import { Link } from 'expo-router';
 import Head from 'expo-router/head';
 import { useRef, useState } from 'react';
 
-import { description, footerLinks, navigation, notice, signup, stores } from '@/constants/landing';
+import { actions, description, footerLinks, navigation, notice, signup } from '@/constants/landing';
 import '@/global.css';
 
 function Arrow({ direction = 'out' }: { direction?: 'up' | 'down' | 'out' }) {
@@ -41,7 +42,7 @@ function Header() {
     >
       <Wordmark />
       <a className="pill outline" href="#download" onClick={() => setOpen(false)}>
-        Get the app <Arrow direction="down" />
+        Explore <Arrow direction="down" />
       </a>
       <button
         ref={toggle}
@@ -56,10 +57,13 @@ function Header() {
         <span />
       </button>
       <nav id="navigation" data-open={open} aria-label="Main">
+        <Link href="/login">
+          Sign in
+        </Link>
         {Object.entries(navigation).map(([label, href]) => (
-          <a key={label} href={href}>
+          <Link key={label} href={href}>
             {label}
-          </a>
+          </Link>
         ))}
       </nav>
     </header>
@@ -81,9 +85,9 @@ function Hero() {
           everyone<span>.</span>
         </h1>
         <p>{description}</p>
-        <a className="pill primary" href={signup}>
+        <Link className="pill primary" href={signup}>
           Get started <Arrow />
-        </a>
+        </Link>
       </div>
       <div className="hero-base">
         <a href="#download">
@@ -108,10 +112,10 @@ function Download() {
           your pocket.
         </h2>
         <div className="stores">
-          {Object.entries(stores).map(([label, href]) => (
-            <a key={label} className="pill" href={href}>
+          {Object.entries(actions).map(([label, href]) => (
+            <Link key={label} className="pill" href={href}>
               {label} <Arrow />
-            </a>
+            </Link>
           ))}
         </div>
       </div>
@@ -127,9 +131,9 @@ function Footer() {
         <Wordmark />
         <nav aria-label="Footer">
           {Object.entries(footerLinks).map(([label, href]) => (
-            <a key={label} href={href}>
+            <Link key={label} href={href}>
               {label}
-            </a>
+            </Link>
           ))}
         </nav>
       </div>

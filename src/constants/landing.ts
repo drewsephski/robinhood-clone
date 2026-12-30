@@ -1,22 +1,20 @@
-const support = 'https://robinhood.com/us/en/support/';
-
 export const navigation = {
-  Investing: 'https://robinhood.com/us/en/about/trading/',
-  Learn: 'https://robinhood.com/learn/',
-  Support: support,
+  Investing: '/explore?topic=investing',
+  Learn: '/explore?topic=learn',
+  Support: '/explore?topic=support',
 } as const;
 
 export const footerLinks = {
-  Disclosures: 'https://robinhood.com/us/en/about/legal/',
-  Privacy: 'https://robinhood.com/us/en/support/articles/rhm-privacy-statement/',
-  Support: support,
+  Disclosures: '/explore?topic=disclosures',
+  Privacy: '/explore?topic=privacy',
+  Support: navigation.Support,
 } as const;
 
-export const stores = {
-  'App Store': 'https://apps.apple.com/us/app/robinhood-trading-investing/id938003185',
-  'Google Play': 'https://play.google.com/store/apps/details?id=com.robinhood.android',
+export const actions = {
+  'Open demo': '/login',
+  'Learn more': navigation.Learn,
 } as const;
 
-export const signup = 'https://robinhood.com/signup/';
+export const signup = '/login?mode=signup';
 export const description = 'Trade stocks, ETFs, and crypto in one place.';
 export const notice = 'Independent design concept. Not affiliated with Robinhood.';

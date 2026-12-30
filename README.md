@@ -1,20 +1,31 @@
-# Welcome to your Expo app 👋
+# Robinhood landing page and Summit demo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+This independent Expo project uses [Better Auth for Expo](https://better-auth.com/docs/integrations/expo) for Summit sessions. The login route never connects to brokerage accounts.
 
 ## Get started
 
-1. Install dependencies
+1. Install dependencies with pnpm and Node 24 or later.
 
    ```bash
-   npm install
+   pnpm install
    ```
 
-2. Start the app
+2. Create a private `.env.local` if it doesn't exist. Keep the secret stable across restarts.
 
    ```bash
-   npx expo start
+   (umask 077 && printf 'BETTER_AUTH_SECRET=%s\nBETTER_AUTH_URL=http://localhost:8081\n' "$(openssl rand -hex 32)" > .env.local)
    ```
+
+3. Run `pnpm auth:migrate`, then `npx @expo/agent-cli dev --web`. Open [Sign in](http://localhost:8081/login). Use **Create an account** to register a [web passkey](https://better-auth.com/docs/plugins/passkey) on localhost or HTTPS. Guest access works on web and native. Sessions last up to 30 days. Run `pnpm test:auth` to test guest access and revocation with a temporary database.
+
+After the first sign-in, the welcome screen shows sample Gold benefits. Close and Continue both dismiss it for the account. Choose **What’s new** to view it again. All navigation stays inside the prototype.
+
+## Authentication configuration
+
+- Set `BETTER_AUTH_URL` to the exact web origin. Native development defaults to the Metro host. Set `EXPO_PUBLIC_AUTH_URL` to the reachable server origin for device builds. Rebuild after installing SecureStore or changing the `summit-preview` URL scheme.
+- The API uses Node SQLite and a persistent directory at `~/.local/share/summit-preview`. Set `SUMMIT_DATA_DIR` to override it. Keep the directory outside the Metro project. Use the same directory for migrations and the server. For hosting, use a single Node instance with persistent storage, HTTPS and trusted client IP forwarding for rate limiting.
+
+## Expo development
 
 In the output, you'll find options to open the app in a
 

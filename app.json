@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "robinhood",
+    "scheme": "summit-preview",
     "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
@@ -28,7 +28,8 @@
           "image": "./assets/images/feather.png",
           "imageWidth": 192
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
