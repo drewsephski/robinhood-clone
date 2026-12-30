@@ -1,21 +1,17 @@
 {
   "expo": {
-    "name": "robinhood",
+    "name": "Robinhood",
     "slug": "robinhood",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "robinhood",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#CCFF00",
+        "foregroundImage": "./assets/images/feather.png",
+        "monochromeImage": "./assets/images/feather.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -28,9 +24,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#CCFF00",
+          "image": "./assets/images/feather.png",
+          "imageWidth": 192
         }
       ]
     ],
