@@ -39,7 +39,9 @@ async function stop(child) {
   clearTimeout(force);
 }
 function start(service, vars) {
-  const child = spawn(process.execPath, ['scripts/production/start.mjs', service], {
+  const args =
+    service === 'beta' ? ['deploy/beta/api.mjs'] : ['scripts/production/start.mjs', service];
+  const child = spawn(process.execPath, args, {
     env: { ...env, ...vars },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -308,6 +310,67 @@ try {
   assert.equal(restored.prepare('select count(*) as n from user').get().n, 1);
   restored.close();
   console.log('PostgreSQL and SQLite backups restored and checked.');
+
+  const privateApi = {
+    ...api,
+    NODE_ENV: 'production',
+    SUMMIT_DATA_DIR: join(dir, 'beta'),
+    SUMMIT_PRIVATE_BETA: '1',
+    BETTER_AUTH_TRUST_PROXY: '1',
+  };
+  const password = randomBytes(20).toString('hex');
+  run(process.execPath, ['scripts/migrate-auth.mjs'], privateApi);
+  for (const value of [password, '']) {
+    run(process.execPath, ['deploy/beta/seed.mjs'], {
+      ...privateApi,
+      SUMMIT_SEED: '1',
+      SUMMIT_BOOTSTRAP_PASSWORD: value,
+    });
+  }
+  const beta = start('beta', privateApi);
+  const post = (path, body, cookie = '', proto = 'https') =>
+    fetch(origin.replace('https:', 'http:') + path, {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+        'x-forwarded-proto': proto,
+        'expo-origin': 'summit-preview://',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+  for (let i = 0; i < 60; i++) {
+    if (beta.exitCode !== null) throw Error('Beta failed to start');
+    if (
+      await fetch('http://127.0.0.1:' + port + '/readyz')
+        .then((r) => r.ok)
+        .catch(() => false)
+    )
+      break;
+    await sleep(150);
+  }
+  assert.equal((await post('/api/auth/sign-in/anonymous', {})).status, 404);
+  assert.equal((await post('/api/auth/sign-up/email', {})).status, 404);
+  assert.equal((await post('/api/auth/sign-in/email', {}, '', 'http')).status, 403);
+  const signIn = () => post('/api/auth/sign-in/email', { email: 'owner@summit.invalid', password });
+  const welcome = await signIn();
+  assert.equal(welcome.status, 200);
+  const privateCookie = welcome.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
+  const user = (await welcome.json()).user;
+  assert.equal(
+    (await post('/api/auth/update-user', { welcomeDismissed: true }, privateCookie)).status,
+    200,
+  );
+  assert.equal((await post('/api/auth/sign-out', {}, privateCookie)).status, 200);
+  const next = (await (await signIn()).json()).user;
+  assert.equal(next.id, user.id);
+  assert.equal(next.welcomeDismissed, true);
+  await stop(beta);
+  console.log('Private beta login, onboarding, recovery and endpoint restrictions passed.');
   console.log('Restart, stale-feed rejection, cancellation, sign-out and reconciliation passed.');
 } catch (error) {
   // Child errors can include connection arguments. Keep output to local test diagnostics.

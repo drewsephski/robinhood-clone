@@ -28,6 +28,9 @@ export const auth = betterAuth({
   appName,
   baseURL: origin.origin,
   secret,
+  ...(process.env.SUMMIT_PRIVATE_BETA === '1'
+    ? { emailAndPassword: { enabled: true, disableSignUp: process.env.SUMMIT_SEED !== '1' } }
+    : {}),
   database,
   trustedOrigins: ['summit-preview://'],
   session: { expiresIn: 60 * 60 * 24 * 30, disableSessionRefresh: true },

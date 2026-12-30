@@ -10,7 +10,8 @@ export default function Login() {
   const account = useAccount();
   const { session, opening, busy, run, error } = account;
   const user = session.data?.user;
-  const signingIn = busy === 'guest' || busy === 'passkey' || busy === 'register';
+  const signingIn =
+    busy === 'beta' || busy === 'guest' || busy === 'passkey' || busy === 'register';
 
   // Better Auth can publish the user before the ongoing request finishes.
   if (opening) return <LoadingScreen />;

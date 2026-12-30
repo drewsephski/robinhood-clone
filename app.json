@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Robinhood",
-    "slug": "robinhood",
+    "name": "Summit Paper",
+    "slug": "summit-paper",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/summit.png",
     "scheme": "summit-preview",
     "userInterfaceStyle": "automatic",
     "android": {
@@ -25,7 +25,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#CCFF00",
-          "image": "./assets/images/feather.png",
+          "image": "./assets/images/summit-mark.png",
           "imageWidth": 192
         }
       ],
@@ -34,6 +34,21 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "drewsepeczi",
+    "ios": {
+      "bundleIdentifier": "com.drewsepeczi.summitpaper",
+      "supportsTablet": false
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "652b01f9-67e7-4bef-873f-e08d2b0756c9"
+      }
     }
   }
 }

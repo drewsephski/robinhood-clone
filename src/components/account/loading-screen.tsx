@@ -1,10 +1,13 @@
+import { privateBeta } from '@/lib/beta';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
 const enter = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
 
-const feather = require('@/assets/images/feather.png');
+const feather = privateBeta
+  ? require('@/assets/images/summit-mark.png')
+  : require('@/assets/images/feather.png');
 
 export function LoadingScreen() {
   const reduced = useReducedMotion();
@@ -13,7 +16,7 @@ export function LoadingScreen() {
       style={styles.screen}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Opening Robinhood"
+      accessibilityLabel={privateBeta ? 'Opening Summit Paper' : 'Opening Robinhood'}
     >
       <Animated.View style={styles.position} entering={reduced ? undefined : enter}>
         <Image source={feather} style={styles.feather} tintColor="#ccff00" />

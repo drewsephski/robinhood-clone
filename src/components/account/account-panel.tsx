@@ -1,7 +1,8 @@
+import { privateBeta } from '@/lib/beta';
 import { Reveal } from '@/components/reveal';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { notice } from '@/constants/landing';
 import { Slide } from '@/components/slide';
@@ -11,6 +12,7 @@ type Props = { account: ReturnType<typeof useAccount> };
 
 export function AccountPanel({ account }: Props) {
   const { session, busy, run, error, passkeys } = account;
+  const [code, setCode] = useState('');
   const [help, setHelp] = useState(false);
   const params = useLocalSearchParams<{ mode?: string }>();
   const [signup, setSignup] = useState(params.mode === 'signup');
@@ -20,7 +22,7 @@ export function AccountPanel({ account }: Props) {
       <Pressable
         accessibilityRole="button"
         disabled={!!busy || session.isPending}
-        onPress={() => run(action)}
+        onPress={() => run(action, code)}
         style={({ pressed, hovered }) => [
           styles.button,
           primary && styles.primary,
@@ -53,6 +55,41 @@ export function AccountPanel({ account }: Props) {
     );
   }
 
+  if (privateBeta) {
+    return (
+      <View style={styles.stack}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Your practice portfolio
+        </Text>
+        <Text style={styles.body}>
+          Trade with simulated funds. Enter your private beta code to open your portfolio.
+        </Text>
+        <TextInput
+          accessibilityLabel="Private beta code"
+          placeholder="Access code"
+          placeholderTextColor="#acb4ba"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={code}
+          onChangeText={setCode}
+          style={styles.code}
+          editable={!busy}
+          returnKeyType="go"
+          onSubmitEditing={() => run('beta', code)}
+        />
+        {button('beta', 'Open portfolio', true)}
+        {!!error && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        )}
+        <Text style={styles.body}>
+          Independent paper trading simulator. Never enter bank or brokerage credentials.
+        </Text>
+      </View>
+    );
+  }
   return (
     <Slide fill={false} index={signup ? 1 : 0}>
       <Text accessibilityRole="header" style={styles.title}>
@@ -131,6 +168,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.25,
     marginTop: 14,
     marginBottom: 36,
+  },
+  code: {
+    color: '#fff',
+    borderColor: '#586067',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    fontSize: 18,
   },
   stack: { gap: 14 },
   button: {

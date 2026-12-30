@@ -1,6 +1,7 @@
+import { privateBeta } from '@/lib/beta';
 import { ArrowLink } from '@/components/arrow';
 import { Image } from 'expo-image';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ReactNode } from 'react';
@@ -18,15 +19,21 @@ export default function AccountScreen({ children }: { children: ReactNode }) {
           style={StyleSheet.absoluteFill}
           contentFit="cover"
         />
-        <ArrowLink href="/" back label="Back" style={[styles.back, { top: insets.top + 16 }]} />
+        {!privateBeta && (
+          <ArrowLink href="/" back label="Back" style={[styles.back, { top: insets.top + 16 }]} />
+        )}
       </View>
       <View style={styles.body}>
-        <Image
-          source={require('@/public/robinhood/brandmark.svg')}
-          accessibilityLabel="Robinhood"
-          contentFit="contain"
-          style={styles.brand}
-        />
+        {privateBeta ? (
+          <Text style={styles.name}>Summit Paper</Text>
+        ) : (
+          <Image
+            source={require('@/public/robinhood/brandmark.svg')}
+            accessibilityLabel="Robinhood"
+            contentFit="contain"
+            style={styles.brand}
+          />
+        )}
         {children}
       </View>
     </ScrollView>
@@ -37,5 +44,6 @@ const styles = StyleSheet.create({
   art: { width: '100%', aspectRatio: 1.72, backgroundColor: '#041524' },
   back: { position: 'absolute', left: 24, color: '#fff', fontSize: 16, paddingVertical: 8 },
   body: { padding: 24, maxWidth: 540, width: '100%', alignSelf: 'center' },
+  name: { color: '#ccff00', fontSize: 20, fontWeight: '700', marginBottom: 24 },
   brand: { width: 152, height: 30, marginBottom: 28 },
 });

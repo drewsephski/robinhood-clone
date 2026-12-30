@@ -1,3 +1,4 @@
+import { privateBeta } from '@/lib/beta';
 import { Reveal } from '@/components/reveal';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { Image } from 'expo-image';
@@ -84,41 +85,60 @@ export function WhatsNew({ onFinish, saving, error }: Props) {
               accessibilityRole="header"
               style={[styles.title, { fontSize: wide ? 43 : Math.min(36, width * 0.081) }]}
             >
-              Check out what’s new
+              {privateBeta ? 'Practice trading' : 'Check out what’s new'}
             </Text>
           </View>
           <View style={[styles.offers, { gap: spacing }, wide && styles.column]}>
-            <View style={styles.benefits}>
-              <Benefit
-                title="4.25% APY with Robinhood Gold"
-                copy="Get a boosted rate on your uninvested cash for 60 days, then earn 3.75%."
-              />
-              <Benefit
-                title="Get a 3% boost on retirement*"
-                copy="Earn extra on annual IRA contributions."
-              />
-            </View>
-            <View style={styles.terms}>
-              <View>
-                <Text style={styles.fine}>
-                  Gold pricing in this example is $5/mo. The boosted rate excludes IRAs and may
-                  change.
-                </Text>
-                <Details label="Terms apply">
-                  The 4.25% APY covers 60 days, which may be nonconsecutive. Continuing won’t start
-                  a subscription or charge you.
-                </Details>
+            {privateBeta ? (
+              <View style={styles.benefits}>
+                <Benefit
+                  title="Simulated balances"
+                  copy="Practice buying and selling without moving real money."
+                />
+                <Benefit
+                  title="Orders keep working"
+                  copy="Leave a limit order open and check Activity later to see its fills."
+                />
+                <Benefit
+                  title="Your account stays with you"
+                  copy="Keep your beta code to reopen the same portfolio after signing out."
+                />
               </View>
-              <View>
-                <Text style={styles.fine}>
-                  *The 3% match requires Gold for one year from the first match and a Robinhood IRA
-                  for five years.
-                </Text>
-                <Details label="IRA match limitations">
-                  Only eligible annual IRA contributions count toward the match in this example.
-                </Details>
-              </View>
-            </View>
+            ) : (
+              <>
+                <View style={styles.benefits}>
+                  <Benefit
+                    title="4.25% APY with Robinhood Gold"
+                    copy="Get a boosted rate on your uninvested cash for 60 days, then earn 3.75%."
+                  />
+                  <Benefit
+                    title="Get a 3% boost on retirement*"
+                    copy="Earn extra on annual IRA contributions."
+                  />
+                </View>
+                <View style={styles.terms}>
+                  <View>
+                    <Text style={styles.fine}>
+                      Gold pricing in this example is $5/mo. The boosted rate excludes IRAs and may
+                      change.
+                    </Text>
+                    <Details label="Terms apply">
+                      The 4.25% APY covers 60 days, which may be nonconsecutive. Continuing won’t
+                      start a subscription or charge you.
+                    </Details>
+                  </View>
+                  <View>
+                    <Text style={styles.fine}>
+                      *The 3% match requires Gold for one year from the first match and a Robinhood
+                      IRA for five years.
+                    </Text>
+                    <Details label="IRA match limitations">
+                      Only eligible annual IRA contributions count toward the match in this example.
+                    </Details>
+                  </View>
+                </View>
+              </>
+            )}
             <View>
               {!!error && (
                 <Text accessibilityRole="alert" style={styles.error}>

@@ -1,3 +1,4 @@
+import { privateBeta } from '@/lib/beta';
 import { valueOf } from '../../trading/math';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
@@ -240,7 +241,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
           ) : tab === 'Investing' || tab === 'Lists' ? (
             <PortfolioTabs portfolio={portfolio} />
           ) : (
-            <Text style={[s.text, s.bold]}>Robinhood</Text>
+            <Text style={[s.text, s.bold]}>{privateBeta ? 'Summit Paper' : 'Robinhood'}</Text>
           )}
           {wide && tab !== 'Search' && <View style={{ width: 42 }} />}
         </View>
@@ -302,7 +303,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                           value={activeAlerts ? activeAlerts + ' reached' : undefined}
                           action={() => setPanel('Alerts & schedules')}
                         />
-                        <Highlights />
+                        {!privateBeta && <Highlights />}
                         {!wide && <View style={styles.section}>{watchlist}</View>}
                         <View style={styles.section}>
                           <Text style={s.heading}>

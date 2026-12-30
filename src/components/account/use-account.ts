@@ -3,10 +3,12 @@ import { Platform } from 'react-native';
 
 import { authClient } from '@/lib/auth-client';
 
-export type Action = 'passkey' | 'register' | 'guest' | 'dismiss' | 'logout';
+export type Action = 'beta' | 'passkey' | 'register' | 'guest' | 'dismiss' | 'logout';
 
-function authenticate(action: Action) {
+function authenticate(action: Action, code: string) {
   switch (action) {
+    case 'beta':
+      return authClient.signIn.email({ email: 'owner@summit.invalid', password: code.trim() });
     case 'passkey':
       return authClient.signIn.passkey();
     case 'register':
@@ -43,21 +45,22 @@ export function useAccount() {
   const [error, setError] = useState('');
   const passkeys = useSyncExternalStore(subscribe, supportsPasskeys, () => false);
 
-  async function run(action: Action) {
+  async function run(action: Action, code = '') {
     if (busy) return;
     setBusy(action);
     setError('');
     try {
-      const result = await authenticate(action);
+      const result = await authenticate(action, code);
       if (result.error) {
         if (result.error.status === 429)
           setError('Too many attempts. Wait a minute and try again.');
+        else if (action === 'beta') setError('Sign-in failed. Check your private access code.');
         else if (action === 'passkey' || action === 'register')
           setError('Passkey verification didn’t finish. Try again or continue as a guest.');
         else setError('Couldn’t complete the request. Please try again.');
         return;
       }
-      if (action === 'register' || action === 'passkey') setRefreshing(true);
+      if (action === 'beta' || action === 'register' || action === 'passkey') setRefreshing(true);
       await session.refetch();
     } catch {
       setError('Couldn’t connect. Check your connection and try again.');

@@ -7,7 +7,7 @@ function requireSetting(condition, message) {
   if (!condition) throw new ConfigurationError(message);
 }
 
-export function settings(service, env) {
+export function settings(service, env, { railwayEdge = false } = {}) {
   const { PAPER_DATABASE_URL: url, PAPER_MODE: mode = 'simulated' } = env;
   requireSetting(['simulated', 'replay', 'alpaca'].includes(mode), 'Invalid PAPER_MODE');
   requireSetting(
@@ -65,7 +65,10 @@ export function settings(service, env) {
     isAbsolute(env.SUMMIT_DATA_DIR ?? ''),
     'Set an absolute persistent SUMMIT_DATA_DIR',
   );
-  requireSetting(env.TLS_CERT_FILE && env.TLS_KEY_FILE, 'Set TLS certificate and key paths');
+  requireSetting(
+    railwayEdge || (env.TLS_CERT_FILE && env.TLS_KEY_FILE),
+    'Set TLS certificate and key paths',
+  );
   const port = Number(env.PORT ?? 8443);
   requireSetting(Number.isInteger(port) && port > 0 && port <= 65535, 'Invalid PORT');
   return { mode, origin, port, host: env.BIND_ADDRESS ?? '127.0.0.1' };

@@ -1,3 +1,4 @@
+import { privateBeta } from '@/lib/beta';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
 import { useState } from 'react';
 import {
@@ -119,7 +120,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                 {side} {dollars ? money(Number(input)) : input + ' ' + quantity.toLowerCase()} of{' '}
                 {ticker}
               </Text>
-              <Detail label="Account" value={account} />
+              <Detail label={privateBeta ? 'Paper account' : 'Account'} value={account} />
               <Detail
                 label={order.limit ? 'Limit' : 'Market estimate'}
                 value={priceLabel(preview.price)}
@@ -220,7 +221,7 @@ export function OrderTicket({ asset, account, portfolio, onDone }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <Detail label="Account" value={account} />
+              <Detail label={privateBeta ? 'Paper account' : 'Account'} value={account} />
               <View style={s.row}>
                 <Pressable
                   accessibilityRole="button"

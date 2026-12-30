@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "testflight": {
+      "distribution": "store",
+      "pnpm": "10.33.2",
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_AUTH_URL": "https://paper-api-production-1af2026d.up.railway.app",
+        "EXPO_PUBLIC_PRIVATE_BETA": "1"
+      }
+    }
+  },
+  "submit": {
+    "testflight": {
+      "ios": {
+        "ascAppId": "6854394108",
+        "appleTeamId": "2NHJGX6A7S"
+      }
+    }
+  }
+}
