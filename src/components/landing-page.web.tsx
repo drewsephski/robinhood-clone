@@ -1,23 +1,10 @@
+import { Arrow } from '@/components/arrow';
 import { Link } from 'expo-router';
 import Head from 'expo-router/head';
 import { useRef, useState } from 'react';
 
 import { actions, description, footerLinks, navigation, notice, signup } from '@/constants/landing';
 import '@/global.css';
-
-function Arrow({ direction = 'out' }: { direction?: 'up' | 'down' | 'out' }) {
-  const rotation = { up: -90, down: 90, out: -45 }[direction];
-  return (
-    <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M2 12h19m-8-8 8 8-8 8"
-        transform={`rotate(${rotation} 12 12)`}
-        stroke="currentColor"
-        strokeWidth="2.2"
-      />
-    </svg>
-  );
-}
 
 function Wordmark() {
   return <img className="wordmark" src="/robinhood/brandmark.svg" alt="Robinhood" />;
@@ -57,9 +44,7 @@ function Header() {
         <span />
       </button>
       <nav id="navigation" data-open={open} aria-label="Main">
-        <Link href="/login">
-          Sign in
-        </Link>
+        <Link href="/login">Sign in</Link>
         {Object.entries(navigation).map(([label, href]) => (
           <Link key={label} href={href}>
             {label}

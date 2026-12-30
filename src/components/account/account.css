@@ -51,6 +51,9 @@
   outline-offset: 4px;
 }
 .account-art .account-back {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
   position: absolute;
   left: clamp(24px, 4vw, 72px);
   top: clamp(20px, 4vw, 58px);
@@ -71,17 +74,10 @@
   width: 100%;
   max-width: 440px;
 }
-.summit-name {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 52px;
-  font-size: 27px;
-  font-weight: 600;
-  letter-spacing: -0.055em;
-}
-.summit-name svg {
-  color: #ccff00;
+.account-wordmark {
+  display: block;
+  width: 176px;
+  margin-bottom: 48px;
 }
 @media (max-width: 800px) {
   .account-page {
@@ -101,12 +97,8 @@
   .account-body {
     padding: 26px 24px 46px;
   }
-  .summit-name {
-    font-size: 21px;
-    gap: 6px;
+  .account-wordmark {
+    width: 152px;
     margin-bottom: 28px;
-  }
-  .summit-name svg {
-    width: 27px;
   }
 }

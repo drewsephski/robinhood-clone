@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Redirect } from 'expo-router';
 
 import AccountScreen from '@/components/account/account-screen';
 import { AccountPanel } from '@/components/account/account-panel';
@@ -10,22 +10,17 @@ export default function Login() {
   const account = useAccount();
   const { session, opening, busy, run, error } = account;
   const user = session.data?.user;
-  const [preview, setPreview] = useState(false);
+  const signingIn = busy === 'guest' || busy === 'passkey' || busy === 'register';
 
+  // Better Auth can publish the user before the ongoing request finishes.
+  if (opening) return <LoadingScreen />;
+  if (user && !signingIn) {
+    if (user.welcomeDismissed && busy !== 'dismiss') return <Redirect href="/dashboard" />;
+    return <WhatsNew saving={busy === 'dismiss'} error={error} onFinish={() => run('dismiss')} />;
+  }
   return (
-    <>
-      <LoadingScreen visible={opening} />
-      {user && (preview || !user.welcomeDismissed) ? (
-        <WhatsNew
-          saving={busy === 'dismiss'}
-          error={error}
-          onFinish={() => (preview ? setPreview(false) : run('dismiss'))}
-        />
-      ) : (
-        <AccountScreen>
-          <AccountPanel account={account} onPreview={() => setPreview(true)} />
-        </AccountScreen>
-      )}
-    </>
+    <AccountScreen>
+      <AccountPanel account={account} />
+    </AccountScreen>
   );
 }

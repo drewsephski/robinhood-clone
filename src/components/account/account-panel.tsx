@@ -1,17 +1,18 @@
+import { Reveal } from '@/components/reveal';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Slide } from '@/components/slide';
 import type { Action, useAccount } from './use-account';
 
-type Props = { account: ReturnType<typeof useAccount>; onPreview: () => void };
+type Props = { account: ReturnType<typeof useAccount> };
 
-export function AccountPanel({ account, onPreview }: Props) {
+export function AccountPanel({ account }: Props) {
   const { session, busy, run, error, passkeys } = account;
   const [help, setHelp] = useState(false);
   const params = useLocalSearchParams<{ mode?: string }>();
   const [signup, setSignup] = useState(params.mode === 'signup');
-  const user = session.data?.user;
   const registering = signup && passkeys;
   function button(action: Action, label: string, primary = false) {
     return (
@@ -33,7 +34,7 @@ export function AccountPanel({ account, onPreview }: Props) {
     );
   }
 
-  if (session.error && !user) {
+  if (session.error) {
     return (
       <View style={styles.stack}>
         <Text style={styles.title}>Connection lost.</Text>
@@ -52,93 +53,62 @@ export function AccountPanel({ account, onPreview }: Props) {
   }
 
   return (
-    <View>
+    <Slide fill={false} index={signup ? 1 : 0}>
       <Text accessibilityRole="header" style={styles.title}>
-        {user
-          ? user.isAnonymous
-            ? 'Guest session'
-            : 'You’re signed in'
-          : registering
-            ? 'Join Summit'
-            : 'Welcome back'}
+        {registering ? 'Get started' : 'Welcome back'}
         <Text style={styles.accent}>.</Text>
       </Text>
       <Text style={styles.subtitle}>
-        {user
-          ? user.isAnonymous
-            ? 'You’re exploring Summit as a guest. This session is temporary.'
-            : `Signed in to Summit as ${user.name}.`
-          : registering
-            ? 'Create a passkey for this independent demo. Your Robinhood account stays separate.'
-            : 'Sign in to Summit, an independent demo. Your Robinhood account stays separate.'}
+        {registering
+          ? 'Create a separate passkey for your paper trading portfolio.'
+          : 'Open your paper trading portfolio with a passkey or continue as a guest.'}
       </Text>
       <View style={styles.stack}>
-        {user ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, styles.primary]}
-              onPress={onPreview}
-              disabled={!!busy}
-            >
-              <Text style={[styles.buttonLabel, styles.dark]}>What’s new</Text>
-            </Pressable>
-            {button('logout', 'Sign out')}
-          </>
-        ) : (
-          <>
-            {passkeys &&
-              (registering
-                ? button('register', 'Create a passkey', true)
-                : button('passkey', 'Sign in with a passkey', true))}
-            {passkeys && (
-              <View style={styles.divider}>
-                <View style={styles.rule} />
-                <Text style={styles.muted}>or</Text>
-                <View style={styles.rule} />
-              </View>
-            )}
-            {button('guest', 'Continue as a guest', !passkeys)}
-          </>
+        {passkeys &&
+          (registering
+            ? button('register', 'Create a passkey', true)
+            : button('passkey', 'Sign in with a passkey', true))}
+        {passkeys && (
+          <View style={styles.divider}>
+            <View style={styles.rule} />
+            <Text style={styles.muted}>or</Text>
+            <View style={styles.rule} />
+          </View>
         )}
+        {button('guest', 'Continue as a guest', !passkeys)}
         {!!error && (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
         )}
       </View>
-      {!user && (
-        <View style={styles.links}>
-          {passkeys && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={!!busy || session.isPending}
-              onPress={() => setSignup(!signup)}
-            >
-              <Text style={styles.link}>
-                {registering ? 'Sign in instead' : 'Create an account'}
-              </Text>
-            </Pressable>
-          )}
+      <View style={styles.links}>
+        {passkeys && (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: help }}
-            onPress={() => setHelp(!help)}
+            disabled={!!busy || session.isPending}
+            onPress={() => setSignup(!signup)}
           >
-            <Text style={styles.link}>{help ? 'Close help' : 'Need help?'}</Text>
+            <Text style={styles.link}>{registering ? 'Sign in instead' : 'Create an account'}</Text>
           </Pressable>
-        </View>
-      )}
-      {!user && help && (
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: help }}
+          onPress={() => setHelp(!help)}
+        >
+          <Text style={styles.link}>{help ? 'Close help' : 'Need help?'}</Text>
+        </Pressable>
+      </View>
+      <Reveal visible={help}>
         <Text style={styles.body}>
           {passkeys
-            ? 'Choose Create a passkey during signup to save a Summit passkey on this device. To sign in again, use the same passkey. '
-            : 'You can create a Summit passkey on the secure web version. '}
-          Guest access needs no account. Sessions last up to 30 days. Summit cannot access brokerage
-          accounts.
+            ? 'Use the passkey you created for paper trading. Brokerage passkeys won’t work here. '
+            : 'You can create a passkey on the web. '}
+          Guest access needs no account. Sessions last up to 30 days.
         </Text>
-      )}
-    </View>
+      </Reveal>
+    </Slide>
   );
 }
 

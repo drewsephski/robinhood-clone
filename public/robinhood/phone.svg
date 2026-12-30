@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 560">
+<defs>
+ <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#999a98"/><stop offset=".02" stop-color="#12120f"/><stop offset=".09" stop-color="#5d5c5c"/><stop offset=".16" stop-color="#171716"/><stop offset=".47" stop-color="#393936"/><stop offset="1" stop-color="#030303"/>
+ </linearGradient>
+ <linearGradient id="edge"><stop stop-color="#272724"/><stop offset=".012" stop-color="#b4b4b4"/><stop offset=".03" stop-color="#161615"/><stop offset=".92" stop-color="#393939"/><stop offset="1" stop-color="#797873"/></linearGradient>
+ <linearGradient id="screen" x1="0" y1="0" x2=".65" y2=".6"><stop stop-color="#232321"/><stop offset=".35" stop-color="#100f0b"/><stop offset="1" stop-color="#090908"/></linearGradient>
+ <radialGradient id="lens"><stop stop-color="#434870"/><stop offset=".5" stop-color="#0a0e1b"/><stop offset="1" stop-color="#181818"/></radialGradient>
+</defs>
+<g transform="translate(26 147) rotate(-15)">
+ <g fill="url(#edge)" stroke="#141412"><rect x="-4" y="169" width="9" height="39" rx="4"/><rect x="-4" y="243" width="9" height="68" rx="4"/><rect x="-4" y="324" width="9" height="68" rx="4"/></g>
+ <rect width="446" height="902" rx="81" fill="url(#rim)" stroke="#222" stroke-width="2"/>
+ <rect x="8" y="1" width="438" height="899" rx="79" fill="url(#edge)"/>
+ <rect x="12" y="4" width="431" height="890" rx="76" stroke="#151515" stroke-width="2"/>
+ <rect x="24" y="16" width="406" height="870" rx="65" fill="url(#screen)"/>
+ <rect x="162" y="28" width="129" height="37" rx="19"/>
+ <circle cx="270" cy="46" r="10" fill="url(#lens)"/>
+ <text x="73" y="53" fill="#fff" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="600">5:12</text>
+ <g fill="white"><path d="M320 53v-5h3v5zm5 0v-8h3v8zm5 0V42h3v11zm5 0V39h3v14zM343 44q9-8 18 0l-2 2q-7-6-14 0zm3 4q6-6 12 0l-2 2q-4-4-8 0zm3 3q3-3 6 0l-3 3z"/><rect x="366" y="41" width="23" height="12" fill="none" stroke="white" rx="3"/><rect x="368" y="43" width="18" height="8" rx="1"/><rect x="391" y="45" width="1.5" height="4"/></g>
+ <g transform="translate(146 188) scale(2.9)"><rect width="56" height="56" rx="13" fill="#cf0"/><path xmlns="http://www.w3.org/2000/svg" d="M24.33 21h7.71l.08.06a.12.12 0 0 1 0 .1c0 .02 0 .03-.02.04-6.88 7.02-12.29 14.67-15.85 23.58a.34.34 0 0 1-.13.16.36.36 0 0 1-.2.06h-.73a.19.19 0 0 1-.15-.07.17.17 0 0 1-.03-.16c.92-3.07 1.97-6.16 3.17-9.25.13-.34.2-.69.19-1.04-.01-2.75 0-4.8.04-6.14.01-.62.3-1.3.86-2.03.12-.15 1.31-1.25 4.32-4.78.17-.2.35-.36.54-.47a.4.4 0 0 1 .2-.06ZM32.87 22.95h.06a.1.1 0 0 1 .05.04.1.1 0 0 1 .02.06v7.25c0 .08-.02.16-.06.23-.29.47-1.08 2.04-2.8 4.73a2.9 2.9 0 0 1-1.93 1.38c-1.76.5-3.8 1.06-6.56 1.88h-.12l-.05-.01a.12.12 0 0 1-.04-.04.11.11 0 0 1 0-.11c3.18-6.12 6.69-10.4 11.37-15.38a.11.11 0 0 1 .06-.03Z" fill="#1C180D"></path><path xmlns="http://www.w3.org/2000/svg" d="M30.8 14.17c1.76-1.39 6.21-1.43 8.24-.7 1.18.4 1.53 1.57 1.75 2.64.32 1.62.28 3.17-.14 4.67-.1.37-.37.83-.8 1.36-2.57 3.2-3.98 5.08-4.42 5.63-.1.11-.19.21-.29.29a.1.1 0 0 1-.13-.02.08.08 0 0 1-.01-.05v-8.07a.3.3 0 0 0-.02-.08c-.17-.57-.56-.84-1.16-.84h-7.73l-.06-.03a.12.12 0 0 1-.05-.05.11.11 0 0 1 .02-.13c1.54-1.58 3.14-3.32 4.8-4.62Z" fill="#1C180D"></path></g>
+ <text x="227" y="390" text-anchor="middle" font-size="25" font-family="Helvetica,Arial,sans-serif" fill="white">Robinhood</text>
+</g>
+</svg>

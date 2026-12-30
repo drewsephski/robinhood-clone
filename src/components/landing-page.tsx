@@ -1,3 +1,4 @@
+import { Arrow, ArrowLink } from '@/components/arrow';
 import { Link } from 'expo-router';
 import { Image } from 'expo-image';
 import { type ComponentRef, useRef } from 'react';
@@ -36,15 +37,15 @@ function Download({ width }: { width: number }) {
       </Text>
       <View style={styles.stores}>
         {Object.entries(actions).map(([label, href]) => (
-          <Link key={label} href={href} style={styles.store}>
-            {label} →
-          </Link>
+          <ArrowLink key={label} href={href} style={styles.store} label={label} />
         ))}
       </View>
       <View style={{ width, height: width * 0.86, overflow: 'hidden' }}>
         <Image
-          source={require('@/public/robinhood/banner-2.jpg')}
-          style={{ height: '100%', aspectRatio: 1200 / 630, position: 'absolute', right: 0 }}
+          source={require('@/public/robinhood/phone.svg')}
+          contentFit="contain"
+          contentPosition="bottom"
+          style={StyleSheet.absoluteFill}
         />
       </View>
     </View>
@@ -99,13 +100,16 @@ export default function LandingPage() {
             Investing for{'\n'}everyone<Text style={{ color: lime }}>.</Text>
           </Text>
           <Text style={styles.description}>{description}</Text>
-          <Link href={signup} style={styles.primary}>
-            Get started →
-          </Link>
+          <ArrowLink href={signup} label="Get started" style={styles.primary} />
         </View>
         <View style={[styles.row, { marginTop: 'auto' }]}>
           <Pressable accessibilityRole="button" onPress={showApp} hitSlop={10}>
-            <Text style={styles.light}>↓ Explore the app</Text>
+            {({ pressed }) => (
+              <View style={styles.row}>
+                <Arrow direction="down" pressed={pressed} color="white" />
+                <Text style={styles.light}>Explore the app</Text>
+              </View>
+            )}
           </Pressable>
           <Text style={styles.small}>Investing involves risk.</Text>
         </View>
@@ -125,7 +129,12 @@ export default function LandingPage() {
           accessibilityRole="button"
           onPress={() => scroll.current?.scrollTo({ y: 0, animated: !reducedMotion })}
         >
-          <Text style={styles.light}>Back to top ↑</Text>
+          {({ pressed }) => (
+            <View style={[styles.row, { alignSelf: 'flex-start' }]}>
+              <Text style={styles.light}>Back to top</Text>
+              <Arrow direction="up" color="white" pressed={pressed} />
+            </View>
+          )}
         </Pressable>
       </View>
     </ScrollView>

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { getMigrations } from 'better-auth/db/migration';
 
-test('Summit guest sessions expire after 30 days and are revoked on sign-out', async (t) => {
+test('Paper trading guest sessions expire after 30 days and are revoked on sign-out', async (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'summit-test-'));
   t.after(() => {
     globalThis.summitDb?.close();

@@ -1,14 +1,20 @@
-import { Slot } from 'expo-router';
+import '@/scrollbars.css';
+import { Slide } from '@/components/slide';
+import { Slot, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
 export default function RootLayout() {
+  const path = usePathname();
+  const page = ['/', '/explore', '/login', '/dashboard'].indexOf(path);
   return (
     <>
       <StatusBar style="light" />
-      <Slot />
+      <Slide index={page}>
+        <Slot />
+      </Slide>
     </>
   );
 }

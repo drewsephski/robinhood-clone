@@ -1,0 +1,95 @@
+@media (pointer: fine) and (forced-colors: none) {
+  :root {
+    --thumb: #ccff00;
+    --rail: #071620;
+  }
+  #welcome {
+    --thumb: #b6e9cc;
+    --rail: #004426;
+  }
+  #dashboard,
+  [aria-modal='true'] {
+    --thumb: #00c800;
+    --rail: #f3f6f5;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--thumb, #88979d) var(--rail, transparent);
+    }
+  }
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: var(--rail, transparent);
+  }
+  ::-webkit-scrollbar-thumb {
+    min-height: 42px;
+    background: var(--thumb, #88979d) padding-box;
+    border: 2px solid transparent;
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 1px;
+  }
+}
+@supports (backdrop-filter: blur(16px)) {
+  #dashboard-dock {
+    background-color: rgb(255 255 255 / 82%);
+    backdrop-filter: blur(16px) saturate(150%);
+  }
+}
+.motion-arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  vertical-align: middle;
+}
+.motion-arrow.out {
+  --pull: translate(-0.16em, 0.16em) scale(0.85);
+  transform-origin: top right;
+}
+.motion-arrow.down {
+  --pull: translateY(-0.125em) scaleY(0.82);
+}
+.motion-arrow.up {
+  --pull: translateY(0.125em) scaleY(0.82);
+}
+.motion-arrow.left {
+  --pull: translateX(0.125em) scaleX(0.82);
+}
+.motion-arrow.right {
+  --pull: translateX(-0.125em) scaleX(0.82);
+}
+.motion-arrow.next {
+  --pull: translateX(0.14em);
+}
+.motion-arrow.previous {
+  --pull: translateX(-0.14em);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button, [role='button']):is(:hover, :focus-visible, :active) .motion-arrow {
+    animation: lucide-pull 0.5s ease-in-out;
+  }
+  @keyframes lucide-pull {
+    50% {
+      transform: var(--pull);
+    }
+  }
+}
+.motion-arrow.expand {
+  --pull: translateY(0.14em);
+}
+.motion-arrow.collapse {
+  --pull: translateY(-0.14em);
+}
+#watchlist-sidebar {
+  position: sticky;
+  top: 30px;
+  max-height: calc(100dvh - 226px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}

@@ -1,3 +1,4 @@
+import { Arrow } from '@/components/arrow';
 import { Link } from 'expo-router';
 import Head from 'expo-router/head';
 
@@ -33,22 +34,17 @@ export default function AccountScreen({ children }: { children: ReactNode }) {
   return (
     <main className="account-page">
       <Head>
-        <title>Sign in to Summit</title>
+        <title>Robinhood | Paper trading</title>
       </Head>
       <div className="account-art">
         <Contours />
         <Link href="/" className="account-back">
-          ← Back
+          <Arrow direction="left" /> Back
         </Link>
       </div>
-      <section aria-label="Summit account" className="account-body">
+      <section aria-label="Paper trading account" className="account-body">
         <div className="account-content">
-          <div className="summit-name">
-            <svg viewBox="0 0 40 32" width="35" height="28" fill="none" aria-hidden="true">
-              <path d="m2 28 16-24 6 9-10 15m11 0 5-7 5 7" stroke="currentColor" strokeWidth="4" />
-            </svg>
-            Summit
-          </div>
+          <img className="account-wordmark" src="/robinhood/brandmark.svg" alt="Robinhood" />
           {children}
         </div>
       </section>

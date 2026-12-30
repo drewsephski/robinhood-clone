@@ -1,4 +1,7 @@
+import { Reveal } from '@/components/reveal';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +30,9 @@ function Details({ label, children }: { label: string; children: string }) {
       >
         <Text style={[styles.fine, styles.link]}>{label}</Text>
       </Pressable>
-      {expanded && <Text style={styles.fine}>{children}</Text>}
+      <Reveal visible={expanded}>
+        <Text style={styles.fine}>{children}</Text>
+      </Reveal>
     </View>
   );
 }
@@ -46,8 +51,13 @@ export function WhatsNew({ onFinish, saving, error }: Props) {
       : Math.min(190, height * 0.19);
   const spacing = compact ? 20 : 34;
   return (
-    <View style={styles.screen}>
+    <Animated.View
+      style={styles.screen}
+      entering={FadeInDown.duration(260).reduceMotion(ReduceMotion.System)}
+    >
+      <StatusBar style="light" />
       <ScrollView
+        nativeID="welcome"
         contentContainerStyle={[
           styles.scroll,
           { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 },
@@ -91,22 +101,21 @@ export function WhatsNew({ onFinish, saving, error }: Props) {
             <View style={styles.terms}>
               <View>
                 <Text style={styles.fine}>
-                  <Text style={styles.bold}>Demo only.</Text> Sample Gold pricing is $5/mo. The
-                  boosted rate excludes IRAs and may change.
+                  Gold pricing in this example is $5/mo. The boosted rate excludes IRAs and may
+                  change.
                 </Text>
                 <Details label="Terms apply">
-                  The sample 4.25% APY covers 60 days, which may be nonconsecutive. Continuing won’t
-                  start a subscription or charge you.
+                  The 4.25% APY covers 60 days, which may be nonconsecutive. Continuing won’t start
+                  a subscription or charge you.
                 </Details>
               </View>
               <View>
                 <Text style={styles.fine}>
-                  *The sample 3% match requires Gold for one year from the first match and a
-                  Robinhood IRA for five years.
+                  *The 3% match requires Gold for one year from the first match and a Robinhood IRA
+                  for five years.
                 </Text>
                 <Details label="IRA match limitations">
-                  The example applies to eligible annual IRA contributions. This demo can’t accept
-                  contributions or pay rewards.
+                  Only eligible annual IRA contributions count toward the match in this example.
                 </Details>
               </View>
             </View>
@@ -128,7 +137,7 @@ export function WhatsNew({ onFinish, saving, error }: Props) {
           </View>
         </View>
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

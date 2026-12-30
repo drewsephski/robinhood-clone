@@ -1,6 +1,6 @@
-import { Link } from 'expo-router';
+import { ArrowLink } from '@/components/arrow';
 import { Image } from 'expo-image';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ReactNode } from 'react';
@@ -18,12 +18,15 @@ export default function AccountScreen({ children }: { children: ReactNode }) {
           style={StyleSheet.absoluteFill}
           contentFit="cover"
         />
-        <Link href="/" style={[styles.back, { top: insets.top + 16 }]}>
-          ← Back
-        </Link>
+        <ArrowLink href="/" back label="Back" style={[styles.back, { top: insets.top + 16 }]} />
       </View>
       <View style={styles.body}>
-        <Text style={styles.brand}>Summit</Text>
+        <Image
+          source={require('@/public/robinhood/brandmark.svg')}
+          accessibilityLabel="Robinhood"
+          contentFit="contain"
+          style={styles.brand}
+        />
         {children}
       </View>
     </ScrollView>
@@ -34,5 +37,5 @@ const styles = StyleSheet.create({
   art: { width: '100%', aspectRatio: 1.72, backgroundColor: '#041524' },
   back: { position: 'absolute', left: 24, color: '#fff', fontSize: 16, paddingVertical: 8 },
   body: { padding: 24, maxWidth: 540, width: '100%', alignSelf: 'center' },
-  brand: { color: '#ccff00', fontWeight: '600', fontSize: 22, letterSpacing: -1, marginBottom: 28 },
+  brand: { width: 152, height: 30, marginBottom: 28 },
 });

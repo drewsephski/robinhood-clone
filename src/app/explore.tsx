@@ -1,4 +1,5 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { ArrowLink } from '@/components/arrow';
+import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,7 +8,7 @@ import { notice } from '@/constants/landing';
 const topics = {
   investing: {
     title: 'Investing',
-    copy: 'Explore the Gold welcome screen with a sample cash rate and retirement match. This demo uses no real money and cannot place orders or open a brokerage account.',
+    copy: 'Track your portfolio, compare stocks and ETFs, and build a watchlist for paper trading.',
   },
   learn: {
     title: 'Learn',
@@ -15,15 +16,15 @@ const topics = {
   },
   support: {
     title: 'Sign-in help',
-    copy: 'Choose Open demo and continue as a guest to look around. On a supported browser, choose Create an account to save a Summit passkey. Sign in again using the same passkey. You can sign out on the account screen.',
+    copy: 'Choose Open app and continue as a guest to look around. On a supported browser, choose Create an account to save a paper trading passkey. Sign in again using the same passkey. You can sign out on the account screen.',
   },
   disclosures: {
     title: 'Disclosures',
-    copy: 'All rates, prices and rewards shown here are sample figures. This prototype offers no investment services, subscriptions or financial advice. Exploring the demo costs nothing.',
+    copy: 'Paper trading uses simulated prices, balances and rewards. No brokerage orders, transfers or subscriptions are available.',
   },
   privacy: {
     title: 'Privacy',
-    copy: 'Summit stores a demo account, session information and your welcome screen preference. When you create a passkey, Summit stores its public key. Signing out ends your session. We never ask for brokerage credentials.',
+    copy: 'Your watchlist and predictions stay on this device. The app stores your account, session, welcome preference and the public key for any passkey you create. Signing out ends your session.',
   },
 };
 
@@ -42,18 +43,14 @@ export default function Explore() {
       }}
     >
       <View style={styles.column}>
-        <Link href="/" replace style={styles.back}>
-          ← Home
-        </Link>
+        <ArrowLink href="/" back replace label="Home" style={styles.back} />
         <View style={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>
             {page.title}
             <Text style={styles.lime}>.</Text>
           </Text>
           <Text style={styles.copy}>{page.copy}</Text>
-          <Link href="/login" style={styles.button}>
-            Open demo →
-          </Link>
+          <ArrowLink href="/login" label="Open app" style={styles.button} />
         </View>
         <Text style={styles.notice}>{notice}</Text>
       </View>

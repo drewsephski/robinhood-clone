@@ -1,6 +1,5 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { authClient } from '@/lib/auth-client';
 
@@ -27,9 +26,20 @@ const supportsPasskeys = () =>
 
 export function useAccount() {
   const session = authClient.useSession();
-  const reducedMotion = useReducedMotion();
   const [busy, setBusy] = useState<Action | null>(null);
-  const [opening, setOpening] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [delayed, setDelayed] = useState(false);
+  // Wait for the session store too. Its automatic refresh can supersede refetch().
+  const pending = busy === 'guest' || refreshing || session.isPending;
+  const opening = pending && delayed;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setDelayed(true), 350);
+    return () => {
+      clearTimeout(timer);
+      setDelayed(false);
+    };
+  }, [pending]);
   const [error, setError] = useState('');
   const passkeys = useSyncExternalStore(subscribe, supportsPasskeys, () => false);
 
@@ -47,20 +57,12 @@ export function useAccount() {
         else setError('Couldn’t complete the request. Please try again.');
         return;
       }
-      if (action === 'logout' || action === 'dismiss') {
-        await session.refetch();
-        return;
-      }
-      setOpening(true);
-      // Keep a fast local response from flashing a single frame of the transition.
-      await Promise.all([
-        session.refetch(),
-        new Promise((resolve) => setTimeout(resolve, reducedMotion ? 0 : 800)),
-      ]);
+      if (action === 'register' || action === 'passkey') setRefreshing(true);
+      await session.refetch();
     } catch {
-      setError('Summit couldn’t connect. Check your connection and try again.');
+      setError('Couldn’t connect. Check your connection and try again.');
     } finally {
-      setOpening(false);
+      setRefreshing(false);
       setBusy(null);
     }
   }

@@ -1,6 +1,6 @@
-# Robinhood landing page and Summit demo
+# Robinhood paper trading
 
-This independent Expo project uses [Better Auth for Expo](https://better-auth.com/docs/integrations/expo) for Summit sessions. The login route never connects to brokerage accounts.
+This independent Expo project uses [Better Auth for Expo](https://better-auth.com/docs/integrations/expo) for paper trading sessions. The login route never connects to brokerage accounts.
 
 ## Get started
 
@@ -18,7 +18,9 @@ This independent Expo project uses [Better Auth for Expo](https://better-auth.co
 
 3. Run `pnpm auth:migrate`, then `npx @expo/agent-cli dev --web`. Open [Sign in](http://localhost:8081/login). Use **Create an account** to register a [web passkey](https://better-auth.com/docs/plugins/passkey) on localhost or HTTPS. Guest access works on web and native. Sessions last up to 30 days. Run `pnpm test:auth` to test guest access and revocation with a temporary database.
 
-After the first sign-in, the welcome screen shows sample Gold benefits. Close and Continue both dismiss it for the account. Choose **What’s new** to view it again. All navigation stays inside the prototype.
+After the first sign-in, the welcome screen shows sample Gold benefits. Close and Continue both dismiss it for the account and open the investing dashboard. Choose **Account → What’s new** to replay it. All navigation stays inside the prototype.
+
+The dashboard uses a fixed simulated trading session. Drag across the chart or focus it and use the left and right arrow keys to inspect values. Select a symbol in Search to add it to your watchlist. In **Predict**, choose outcomes and submit to see how your picks compare with simulated votes. Watchlists and submitted predictions are stored per account on the current device or browser. Run `pnpm test:market` to check balances and chart data.
 
 ## Authentication configuration
 

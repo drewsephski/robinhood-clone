@@ -11,10 +11,10 @@ export const footerLinks = {
 } as const;
 
 export const actions = {
-  'Open demo': '/login',
+  'Open app': '/login',
   'Learn more': navigation.Learn,
 } as const;
 
 export const signup = '/login?mode=signup';
 export const description = 'Trade stocks, ETFs, and crypto in one place.';
-export const notice = 'Independent design concept. Not affiliated with Robinhood.';
+export const notice = 'Independent paper trading app. Not affiliated with Robinhood.';

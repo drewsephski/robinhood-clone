@@ -148,19 +148,33 @@
   background: var(--lime);
   color: #000;
 }
+.landing #download > div:first-child {
+  position: relative;
+  z-index: 1;
+}
 .landing h2 {
   font-size: 7.15vw;
 }
 .stores {
   display: flex;
+  flex-wrap: wrap;
   gap: 1.5vw;
   margin-top: 4.3vw;
   color: white;
 }
+.stores .pill {
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  .stores .pill {
+    font-size: min(1.85vw, 32px);
+  }
+}
 .phone {
+  pointer-events: none;
   position: absolute;
-  inset: 0 0 0 48%;
-  background: url('/robinhood/banner-2.jpg') calc(100% + 7vw) center / auto 100% no-repeat;
+  inset: 0 0 0 50%;
+  background: url('/robinhood/phone.svg') center bottom / contain no-repeat;
 }
 .landing footer {
   padding: 0 var(--gutter);
@@ -292,8 +306,7 @@
   .phone {
     position: relative;
     inset: auto;
-    height: 86vw;
-    background-position: right center;
+    height: 88vw;
     margin-inline: calc(-1 * var(--gutter));
   }
   .landing footer > div {
@@ -341,5 +354,26 @@
   }
   .hero-base a {
     gap: 0.55em;
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .masthead nav {
+    display: grid;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition:
+      opacity 175ms ease,
+      transform 225ms ease,
+      visibility 225ms;
+  }
+  .masthead nav[data-open='true'] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+  .menu-toggle span {
+    transition: transform 200ms ease;
   }
 }

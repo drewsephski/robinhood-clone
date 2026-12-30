@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 const origin = new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:8081');
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret || secret.length < 32)
-  throw new Error('Set BETTER_AUTH_SECRET before starting Summit.');
+  throw new Error('Set BETTER_AUTH_SECRET before starting the app.');
 
 // Keep WAL writes outside Metro's watched tree and reuse the handle across dev reloads.
 const folder = process.env.SUMMIT_DATA_DIR ?? join(homedir(), '.local', 'share', 'summit-preview');
@@ -24,7 +24,7 @@ function openDatabase() {
 const database = (runtime.summitDb ??= openDatabase());
 
 export const auth = betterAuth({
-  appName: 'Summit',
+  appName: 'Robinhood · Paper trading',
   baseURL: origin.origin,
   secret,
   database,
@@ -41,14 +41,14 @@ export const auth = betterAuth({
     anonymous({ generateName: () => 'Guest' }),
     passkey({
       rpID: origin.hostname,
-      rpName: 'Summit',
+      rpName: 'Robinhood · Paper trading',
       origin: origin.origin,
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       registration: {
         requireSession: false,
         resolveUser() {
           const id = crypto.randomUUID();
-          return { id, name: `Summit ${id.slice(0, 8)}` };
+          return { id, name: `Practice ${id.slice(0, 8)}` };
         },
         async afterVerification({ ctx, user }) {
           // A returning session already has an identity. Never link by a client-supplied name.
