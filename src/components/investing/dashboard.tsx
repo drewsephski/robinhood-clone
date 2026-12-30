@@ -7,10 +7,11 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Slide } from '@/components/slide';
 import { Predictions, usePredictions } from './predictions';
 import { WhatsNew } from '@/components/account/whats-new';
+import { usePortfolio } from './use-portfolio';
 import { Chart } from './chart';
 import { Highlights } from './highlights';
-import { type Account, type Asset, accounts, assets, money, total } from './market';
-import { QuoteDetail, Quotes, Search, useWatchlist, Watchlist } from './quotes';
+import { type Account, type Asset, assets, money, total } from './market';
+import { Quotes, Search, useWatchlist, Watchlist } from './quotes';
 import { Icon, line, muted, Row, s, Sheet } from './ui';
 
 const tabs = ['Investing', 'Crypto', 'Search', 'Lists', 'Account'] as const;
@@ -159,9 +160,13 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
   const portfolio = portfolios.find((p) => p === params.portfolio) ?? 'Investing';
   const account: Account =
     tab === 'Crypto' ? 'Crypto' : portfolio === 'Roth IRA' ? 'Roth IRA' : 'Investing';
-  const { cash, positions } = accounts[account];
+  const { book, warning } = usePortfolio(user.id, account);
+  const cash = book.cash / 100;
+  const positions = book.positions;
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [asset, setAsset] = useState<Asset | null>(null);
+  function openAsset(asset: Asset) {
+    router.push({ pathname: '/stocks/[symbol]', params: { symbol: asset.ticker, account } });
+  }
   const watch = useWatchlist(user.id);
   const predictions = usePredictions(user.id);
   const pageIndex =
@@ -172,10 +177,13 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
   }
   function select(next: Tab) {
     close();
-    router.setParams({ tab: next, portfolio: 'Investing' });
+    router.setParams({
+      tab: next,
+      portfolio: next === 'Search' && portfolio === 'Roth IRA' ? portfolio : 'Investing',
+    });
   }
   const search = () => select('Search');
-  const watchlist = <Watchlist list={watch.list} open={setAsset} add={search} />;
+  const watchlist = <Watchlist list={watch.list} open={openAsset} add={search} />;
   const holdings = assets.filter((a) => Object.hasOwn(positions, a.ticker));
   const dashboard = tab === 'Crypto' || (tab === 'Investing' && portfolio !== 'Predict');
 
@@ -219,6 +227,11 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                     {tab === 'Crypto' && (
                       <Text style={[s.heading, { marginBottom: 16 }]}>Crypto</Text>
                     )}
+                    {!!warning && (
+                      <Text accessibilityRole="alert" style={s.note}>
+                        {warning}
+                      </Text>
+                    )}
                     <Chart item={account} onBreakdown={() => setPanel('Portfolio breakdown')} />
                     <View style={styles.buying}>
                       <Row
@@ -233,7 +246,8 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                       <Text style={s.heading}>
                         {tab === 'Crypto' ? 'Your crypto' : 'Stocks & ETFs'}
                       </Text>
-                      <Quotes items={holdings} positions={positions} open={setAsset} />
+                      {!holdings.length && <Row label="Find investments" action={search} />}
+                      <Quotes items={holdings} positions={positions} open={openAsset} />
                     </View>
                     <View style={styles.section}>
                       <Text style={s.heading}>Cash</Text>
@@ -255,7 +269,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                   )}
                 </>
               ) : tab === 'Search' ? (
-                <Search open={setAsset} />
+                <Search open={openAsset} />
               ) : tab === 'Lists' ? (
                 watchlist
               ) : tab === 'Investing' ? (
@@ -287,7 +301,6 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
           </ScrollView>
         </Slide>
         <Dock active={tab} wide={wide} select={select} />
-        {asset && <QuoteDetail asset={asset} close={() => setAsset(null)} watch={watch} />}
         {panel && (
           <Sheet title={panel} close={close}>
             {panel === 'Menu' ? (

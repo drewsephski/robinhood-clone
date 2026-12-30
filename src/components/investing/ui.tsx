@@ -118,7 +118,11 @@ export function Sheet({
               <Icon name="close" size={19} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ gap: 14 }}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={{ gap: 14 }}
+          >
             {typeof children === 'function' ? children(dismiss) : children}
           </ScrollView>
         </Animated.View>
@@ -156,6 +160,14 @@ export function Row({
 }
 
 export const s = StyleSheet.create({
+  badge: {
+    borderRadius: 30,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    backgroundColor: '#ffda81',
+    backgroundImage: 'linear-gradient(110deg,#ffc65c,#ffe7ac)',
+  },
+  tag: { fontSize: 12, color: '#211802', fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   item: {
     flexDirection: 'row',

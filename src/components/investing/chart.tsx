@@ -48,7 +48,7 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
   const [baseline, setBaseline] = useState(true);
   const { width: screen, height: vh } = useWindowDimensions();
   const wide = screen >= 900;
-  const height = onBreakdown ? Math.max(200, Math.min(340, vh * (wide ? 0.33 : 0.37))) : 175;
+  const height = Math.max(200, Math.min(340, vh * (wide ? 0.33 : 0.37)));
   const values = useMemo(() => series(item, range), [item, range]);
   const { path, points } = useMemo(
     () => plot(values, Math.max(0, width - 12), height, 32),
@@ -58,6 +58,10 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
   const current = index ?? last;
   const point = points[current];
   const delta = values[current] - values[0];
+  const change =
+    typeof item !== 'string' && current === last && range === '1D'
+      ? item.change
+      : (delta / values[0]) * 100;
   const color = values[last] >= values[0] ? green : orange;
   const label = index === null ? periodLabel(range) : sampleLabel(range, index, values.length);
   function inspect(x: number) {
@@ -99,8 +103,8 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
           {money(values[current])}
         </Text>
         {onBreakdown && (
-          <Pressable accessibilityRole="button" onPress={onBreakdown} style={styles.badge}>
-            <Text style={styles.tag}>Paper trading</Text>
+          <Pressable accessibilityRole="button" onPress={onBreakdown} style={s.badge}>
+            <Text style={s.tag}>Paper trading</Text>
           </Pressable>
         )}
       </View>
@@ -111,7 +115,7 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
           size={16}
         />
         <Text style={{ fontWeight: '600', color: delta >= 0 ? green : orange }}>
-          {money(Math.abs(delta))} ({Math.abs((delta / values[0]) * 100).toFixed(2)}%)
+          {money(Math.abs(delta))} ({Math.abs(change).toFixed(2)}%)
         </Text>
         <Text style={{ color: '#171919' }}>{label}</Text>
       </View>
@@ -119,7 +123,7 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
         {...web}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Portfolio chart"
+        accessibilityLabel={typeof item === 'string' ? 'Portfolio chart' : item.ticker + ' chart'}
         accessibilityValue={{
           min: 0,
           max: last,
@@ -138,7 +142,7 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         style={[
           { height },
-          !wide && onBreakdown && { marginHorizontal: -24 },
+          !wide && { marginHorizontal: -24 },
           Platform.OS === 'web' && styles.interactive,
         ]}
         onStartShouldSetResponder={() => true}
@@ -243,14 +247,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
-  badge: {
-    borderRadius: 30,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    backgroundColor: '#ffda81',
-    backgroundImage: 'linear-gradient(110deg,#ffc65c,#ffe7ac)',
-  },
-  tag: { fontSize: 12, color: '#211802', fontWeight: '700' },
   delta: {
     flexDirection: 'row',
     gap: 6,

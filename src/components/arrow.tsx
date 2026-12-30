@@ -124,7 +124,7 @@ export function ArrowLink({
   return (
     <Link asChild href={href} replace={replace}>
       <Pressable
-        style={[container, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
+        style={{ ...container, flexDirection: 'row', alignItems: 'center', gap: 6 }}
         accessibilityRole="link"
       >
         {({ pressed }) => (

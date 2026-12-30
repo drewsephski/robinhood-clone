@@ -45,7 +45,7 @@
   "scripts": {
     "auth:migrate": "node --env-file-if-exists=.env.local scripts/migrate-auth.mjs",
     "test:auth": "node --test scripts/test-auth.mjs",
-    "test:market": "node --test scripts/test-market.mjs",
+    "test:market": "node --test scripts/test-market.mjs scripts/test-trading.mjs",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",

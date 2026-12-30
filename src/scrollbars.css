@@ -8,6 +8,7 @@
     --rail: #004426;
   }
   #dashboard,
+  #stock,
   [aria-modal='true'] {
     --thumb: #00c800;
     --rail: #f3f6f5;
@@ -92,4 +93,10 @@
   max-height: calc(100dvh - 226px);
   overflow-y: auto;
   scrollbar-gutter: stable;
+}
+#stock-ticket {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
 }

@@ -8,7 +8,9 @@ SplashScreen.setOptions({ fade: true, duration: 250 });
 
 export default function RootLayout() {
   const path = usePathname();
-  const page = ['/', '/explore', '/login', '/dashboard'].indexOf(path);
+  const page = path.startsWith('/stocks/')
+    ? 4
+    : ['/', '/explore', '/login', '/dashboard'].indexOf(path);
   return (
     <>
       <StatusBar style="light" />

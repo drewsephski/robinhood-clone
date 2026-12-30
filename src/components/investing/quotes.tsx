@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Zap from 'lucide-react-native/icons/zap';
 import { Arrow } from '@/components/arrow';
 import { readLocal, writeLocal } from './local-data';
-import { Chart, Sparkline } from './chart';
+import { formatShares, mark, type Position } from './trading';
+import { Sparkline } from './chart';
 import { type Asset, assets, defaultSymbols, money, percent } from './market';
-import { Icon, green, line, muted, orange, s, Sheet } from './ui';
+import { Icon, green, line, muted, orange, s } from './ui';
 
 export function useWatchlist(userId: string) {
   const key = 'summit.watchlist.' + userId;
@@ -44,14 +45,14 @@ export function Quotes({
 }: {
   items: Asset[];
   open: OnOpen;
-  positions?: Record<string, number>;
+  positions?: Record<string, Position>;
   watchlist?: boolean;
 }) {
   return (
     <View>
       {items.map((asset) => {
         const { ticker, change, price, name } = asset;
-        const value = positions?.[ticker];
+        const position = positions?.[ticker];
         return (
           <Pressable
             key={ticker}
@@ -63,15 +64,18 @@ export function Quotes({
             <View style={styles.names}>
               <Text style={styles.symbol}>{ticker}</Text>
               <Text numberOfLines={1} style={styles.detail}>
-                {value
-                  ? (value / price).toLocaleString('en-US', { maximumFractionDigits: 4 }) +
-                    (asset.crypto ? ' units' : ' shares')
+                {position
+                  ? formatShares(position.units) + (asset.crypto ? ' units' : ' shares')
                   : name}
               </Text>
             </View>
             <Sparkline asset={asset} compact={watchlist} />
             <View style={[styles.prices, watchlist && { minWidth: 85 }]}>
-              {!watchlist && <Text style={styles.price}>{money(value ?? price)}</Text>}
+              {!watchlist && (
+                <Text style={styles.price}>
+                  {money(position ? mark(asset, position.units) / 100 : price)}
+                </Text>
+              )}
               <Text style={[styles.pill, { backgroundColor: change >= 0 ? green : orange }]}>
                 {percent(change)}
               </Text>
@@ -155,31 +159,6 @@ export function Search({ open }: { open: OnOpen }) {
   );
 }
 
-export function QuoteDetail({
-  asset,
-  close,
-  watch,
-}: {
-  asset: Asset;
-  close: () => void;
-  watch: ReturnType<typeof useWatchlist>;
-}) {
-  const saved = watch.symbols.includes(asset.ticker);
-  return (
-    <Sheet close={close} title={asset.name + ' · ' + asset.ticker}>
-      <Chart item={asset} />
-      <Text style={s.note}>Price history · USD</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => watch.toggle(asset.ticker)}
-        style={s.button}
-      >
-        <Text style={s.buttonLabel}>{saved ? 'Remove from watchlist' : 'Add to watchlist'}</Text>
-      </Pressable>
-      {!!watch.warning && <Text style={s.note}>{watch.warning}</Text>}
-    </Sheet>
-  );
-}
 const styles = StyleSheet.create({
   quote: {
     flexDirection: 'row',
