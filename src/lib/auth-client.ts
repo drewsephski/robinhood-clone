@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 import type { auth } from '@/server/auth';
 
 const host = Constants.expoConfig?.hostUri;
-const apiOrigin =
+export const apiOrigin =
   Platform.OS === 'web'
     ? ''
     : (process.env.EXPO_PUBLIC_AUTH_URL ?? (__DEV__ && host ? `http://${host}` : ''));

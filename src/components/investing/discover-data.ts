@@ -38,8 +38,9 @@ export const categories = [
 export const moverFilters = ['All', 'Gainers', 'Losers'] as const;
 export type MoverFilter = (typeof moverFilters)[number];
 
-export function movers(filter: MoverFilter) {
+export function movers(filter: MoverFilter, live: (a: Asset) => Asset = (a) => a) {
   return stocks
+    .map(live)
     .filter(({ change }) => filter === 'All' || (filter === 'Gainers' ? change > 0 : change < 0))
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
 }

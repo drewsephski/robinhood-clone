@@ -1,3 +1,4 @@
+import { valueOf } from '../../trading/math';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -8,9 +9,11 @@ import { Slide } from '@/components/slide';
 import { Predictions, usePredictions } from './predictions';
 import { WhatsNew } from '@/components/account/whats-new';
 import { usePortfolio } from './use-portfolio';
+import { Activity, Controls } from './activity';
+import { basis } from '../../trading/engine';
 import { Chart } from './chart';
 import { Highlights } from './highlights';
-import { type Account, type Asset, assets, money, total } from './market';
+import { type Account, type Asset, assets, money } from './market';
 import { Discover, SearchBar } from './discover';
 import { Quotes, useWatchlist, Watchlist } from './quotes';
 import { Icon, line, muted, Row, s, Sheet } from './ui';
@@ -20,7 +23,14 @@ const portfolios = ['Investing', 'Roth IRA', 'Predict'] as const;
 type Tab = (typeof tabs)[number];
 type Portfolio = (typeof portfolios)[number];
 type Panel =
-  'Menu' | 'Buying power' | 'Portfolio breakdown' | 'What’s new' | 'Cash' | 'Disclosures';
+  | 'Menu'
+  | 'Buying power'
+  | 'Portfolio breakdown'
+  | 'What’s new'
+  | 'Cash'
+  | 'Activity'
+  | 'Alerts & schedules'
+  | 'Disclosures';
 type Props = {
   user: { id: string; isAnonymous?: boolean | null };
   signOut: () => void;
@@ -161,7 +171,9 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
   const portfolio = portfolios.find((p) => p === params.portfolio) ?? 'Investing';
   const account: Account =
     tab === 'Crypto' ? 'Crypto' : portfolio === 'Roth IRA' ? 'Roth IRA' : 'Investing';
-  const { book, warning } = usePortfolio(user.id, account);
+  const store = usePortfolio(user.id, account);
+  const { book, warning, power, balance, ready } = store;
+  const activeAlerts = book.rules.filter((r) => r.triggered).length;
   const cash = book.cash / 100;
   const positions = book.positions;
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -258,35 +270,61 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                         {warning}
                       </Text>
                     )}
-                    <Chart item={account} onBreakdown={() => setPanel('Portfolio breakdown')} />
-                    <View style={styles.buying}>
-                      <Row
-                        label="Buying power"
-                        value={money(cash)}
-                        action={() => setPanel('Buying power')}
-                      />
-                    </View>
-                    <Highlights />
-                    {!wide && <View style={styles.section}>{watchlist}</View>}
-                    <View style={styles.section}>
-                      <Text style={s.heading}>
-                        {tab === 'Crypto' ? 'Your crypto' : 'Stocks & ETFs'}
-                      </Text>
-                      {!holdings.length && <Row label="Find investments" action={search} />}
-                      <Quotes items={holdings} positions={positions} open={openAsset} />
-                    </View>
-                    <View style={styles.section}>
-                      <Text style={s.heading}>Cash</Text>
-                      <Row
-                        label="Cash available"
-                        value={money(cash)}
-                        action={() => setPanel('Cash')}
-                      />
-                      <Row
-                        label="Portfolio breakdown"
-                        action={() => setPanel('Portfolio breakdown')}
-                      />
-                    </View>
+                    {!!store.notice && <Text style={s.note}>{store.notice}</Text>}
+                    {!ready ? (
+                      <Text style={s.note}>Waiting for account balances…</Text>
+                    ) : (
+                      <>
+                        <Chart
+                          key={account}
+                          portfolio={store}
+                          item={account}
+                          onBreakdown={() => setPanel('Portfolio breakdown')}
+                        />
+                        <View style={styles.buying}>
+                          <Row
+                            label="Buying power"
+                            value={money(power / 100)}
+                            action={() => setPanel('Buying power')}
+                          />
+                        </View>
+                        <Row
+                          label="Activity"
+                          value={
+                            book.pending.length
+                              ? book.pending.length + ' pending'
+                              : 'Orders & transactions'
+                          }
+                          action={() => setPanel('Activity')}
+                        />
+                        <Row
+                          label="Alerts & schedules"
+                          value={activeAlerts ? activeAlerts + ' reached' : undefined}
+                          action={() => setPanel('Alerts & schedules')}
+                        />
+                        <Highlights />
+                        {!wide && <View style={styles.section}>{watchlist}</View>}
+                        <View style={styles.section}>
+                          <Text style={s.heading}>
+                            {tab === 'Crypto' ? 'Your crypto' : 'Stocks & ETFs'}
+                          </Text>
+                          {!holdings.length && <Row label="Find investments" action={search} />}
+                          <Quotes items={holdings} positions={positions} open={openAsset} />
+                        </View>
+                        <View style={styles.section}>
+                          <Text style={s.heading}>Cash</Text>
+                          <Row
+                            label="Cash available"
+                            value={money(power / 100)}
+                            action={() => setPanel('Cash')}
+                          />
+                          <Row
+                            label="Portfolio breakdown"
+                            action={() => setPanel('Portfolio breakdown')}
+                          />
+                        </View>
+                      </>
+                    )}
                   </View>
                   {wide && (
                     <View nativeID="watchlist-sidebar" style={styles.sidebar}>
@@ -306,7 +344,7 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                   <Text style={s.note}>Paper trading</Text>
                   <Row
                     label="Investing"
-                    value={money(total('Investing'))}
+                    value={ready ? money(balance / 100) : '…'}
                     action={() => select('Investing')}
                   />
                   <Row label="What’s new" action={() => setPanel('What’s new')} />
@@ -338,16 +376,41 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
                   <Row label="What’s new" action={() => dismiss(() => setPanel('What’s new'))} />
                 </>
               )
+            ) : panel === 'Activity' ? (
+              <Activity portfolio={store} />
+            ) : panel === 'Alerts & schedules' ? (
+              <Controls portfolio={store} />
             ) : panel === 'Disclosures' ? (
               <Text style={s.text}>
-                Paper trading uses simulated balances, prices and rewards. No order is sent to a
-                broker and no funds are transferred.
+                Paper trading uses simulated balances and rewards. The chart identifies the price
+                feed. No order is sent to a broker and no funds are transferred.
               </Text>
             ) : panel === 'Portfolio breakdown' ? (
               <>
-                <Text style={s.heading}>{money(total(account))}</Text>
-                <Row label="Investments" value={money(total(account) - cash)} />
-                <Row label="Available cash" value={money(cash)} />
+                <Text style={s.heading}>{money(balance / 100)}</Text>
+                <Row label="Investments" value={money(balance / 100 - cash)} />
+                <Row label="Realized gain" value={money(book.realized / 100)} />
+                <Row
+                  label="Unrealized gain"
+                  value={money((balance - book.cash - basis(book)) / 100)}
+                />
+                {holdings.map((a) => (
+                  <Row
+                    key={a.ticker}
+                    label={a.ticker}
+                    value={
+                      (
+                        (balance
+                          ? valueOf(
+                              positions[a.ticker].units,
+                              store.market!.quotes[a.ticker].last,
+                            ) / balance
+                          : 0) * 100
+                      ).toFixed(2) + '%'
+                    }
+                  />
+                ))}
+                <Row label="Available cash" value={money(power / 100)} />
                 <Text style={s.note}>
                   Drag across the chart to see historical values or tap a symbol to manage your
                   watchlist.
@@ -355,14 +418,15 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
               </>
             ) : (
               <>
-                <Text style={s.heading}>{money(cash)}</Text>
+                <Text style={s.heading}>{money(power / 100)}</Text>
                 <Row label="Settled cash" value={money(cash)} />
-                <Row label="Pending orders" value="$0.00" />
-                <Row label="Available to invest" value={money(cash)} />
+                <Row label="Reserved for orders" value={money(cash - power / 100)} />
+                <Row label="Available to invest" value={money(power / 100)} />
                 <Text style={s.note}>
                   Buying power is the cash available for new orders in this account. No margin is
                   included.
                 </Text>
+                <Controls portfolio={store} cash />
               </>
             )}
           </Sheet>

@@ -1,6 +1,9 @@
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { useQuote, type PortfolioStore } from './use-portfolio';
+import { useChart } from './use-chart';
 import { Slide } from '@/components/slide';
 import { Arrow } from '@/components/arrow';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
@@ -12,8 +15,7 @@ import {
   periods,
   periodLabel,
   plot,
-  sampleLabel,
-  series,
+  percent,
 } from './market';
 import { green, Icon, muted, orange, Row, s, Sheet } from './ui';
 
@@ -26,8 +28,10 @@ export function Sparkline({
   compact?: boolean;
   width?: number;
 }) {
+  const quote = useQuote(asset.ticker);
+  const last = quote?.last ?? asset.price * 1e6;
   const { points, path } = plot(
-    series(asset, '1D', width === 96 ? 42 : 90),
+    [...(quote?.spark?.length ? quote.spark : [last]), last],
     compact ? 43 : width,
     40,
     4,
@@ -53,7 +57,15 @@ export function Sparkline({
   );
 }
 
-export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdown?: () => void }) {
+export function Chart({
+  portfolio,
+  item,
+  onBreakdown,
+}: {
+  portfolio: PortfolioStore;
+  item: Account | Asset;
+  onBreakdown?: () => void;
+}) {
   const [range, setRange] = useState<Period>('1D');
   const [index, setIndex] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
@@ -62,26 +74,64 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
   const { width: screen, height: vh } = useWindowDimensions();
   const wide = screen >= 900;
   const height = Math.max(200, Math.min(340, vh * (wide ? 0.33 : 0.37)));
-  const values = useMemo(() => series(item, range), [item, range]);
+  const reduced = useReducedMotion();
+  const [candles, showCandles] = useState(false);
+  const [playing, play] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const symbol = typeof item === 'string' ? undefined : item.ticker;
+  const { points: samples, error, quote } = useChart(portfolio, range, symbol);
+  const values = samples.map((p) => p.value);
   const { path, points } = useMemo(
     () => plot(values, Math.max(0, width - 12), height, 32),
     [height, values, width],
   );
   const last = values.length - 1;
-  const current = index ?? last;
+  const current = Math.min(index ?? last, last);
   const point = points[current];
-  const delta = values[current] - values[0];
-  const change =
-    typeof item !== 'string' && current === last && range === '1D'
-      ? item.change
-      : (delta / values[0]) * 100;
-  const color = values[last] >= values[0] ? green : orange;
-  const label = index === null ? periodLabel(range) : sampleLabel(range, index, values.length);
+  const start = samples[0],
+    end = samples[current];
+  const base = range === '1D' && quote ? quote.previous / 1e6 : start.value;
+  const delta = end.value - base - (end.flow - start.flow);
+  const change = quote
+    ? base
+      ? (100 * delta) / base
+      : 0
+    : start.performance
+      ? 100 * (end.performance / start.performance - 1)
+      : 0;
+  const color = delta >= 0 ? green : orange;
+  const label =
+    index === null
+      ? periodLabel(range)
+      : new Date(end.time).toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+  const bars = samples.flatMap((p) => (p.bar ? [p.bar] : []));
+  const low = Math.min(...bars.map((b) => b.low)),
+    high = Math.max(...bars.map((b) => b.high));
+  const y = (n: number) =>
+    high === low ? height / 2 : 32 + ((high - n) / (high - low)) * (height - 64);
+  const market = portfolio.market!;
+  const status = quote ?? market.quotes[item === 'Crypto' ? 'BTC' : 'NVDA'];
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      if (current >= last - 1) play(false);
+      setIndex(Math.min(last, current + 1));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [current, last, playing]);
   function inspect(x: number) {
     if (!Number.isFinite(x)) return;
     setIndex(Math.max(0, Math.min(last, Math.round(((x - 6) * last) / Math.max(1, width - 12)))));
   }
-  const reset = () => setIndex(null);
+  const reset = () => {
+    play(false);
+    setIndex(null);
+  };
   const web =
     Platform.OS === 'web'
       ? {
@@ -107,14 +157,16 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
   return (
     <View>
       <View style={s.row}>
-        <Text
+        <Animated.Text
+          key={index === null ? money(values[current]) : 'scrub'}
+          entering={reduced || index !== null ? undefined : FadeIn.duration(135)}
           accessibilityRole="header"
           numberOfLines={1}
           adjustsFontSizeToFit
           style={[styles.value, { fontSize: wide ? 42 : screen < 365 ? 24 : 32 }]}
         >
           {money(values[current])}
-        </Text>
+        </Animated.Text>
         {onBreakdown && (
           <Pressable accessibilityRole="button" onPress={onBreakdown} style={s.badge}>
             <Text style={s.tag}>Paper trading</Text>
@@ -132,6 +184,37 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
         </Text>
         <Text style={{ color: '#171919' }}>{label}</Text>
       </View>
+      <View style={[s.row, { marginTop: 7, flexWrap: 'wrap' }]}>
+        <Text style={s.note}>
+          {market.source === 'replay'
+            ? 'Replay'
+            : market.source === 'alpaca'
+              ? 'Alpaca'
+              : 'Simulated'}{' '}
+          · {status.stale ? 'Stale' : status.openNow ? 'Open' : 'Closed'}
+          {market.source === 'replay' ? ' · ' + new Date(market.clock).toLocaleString() : ''}
+        </Text>
+        {quote ? (
+          <Pressable accessibilityRole="button" hitSlop={10} onPress={() => showCandles(!candles)}>
+            <Text style={s.bold}>{candles ? 'Line' : 'Candles'}</Text>
+          </Pressable>
+        ) : (
+          <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCompare(!compare)}>
+            <Text style={s.bold}>
+              {compare
+                ? 'VOO ' + percent((end.benchmark / start.benchmark - 1) * 100)
+                : 'Compare VOO'}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {!!error && <Text style={s.note}>{error}</Text>}
+      {candles && end.bar && (
+        <Text style={s.note}>
+          O {money(end.bar.open / 1e6)} · H {money(end.bar.high / 1e6)} · L{' '}
+          {money(end.bar.low / 1e6)} · Vol {end.bar.volume.toLocaleString()}
+        </Text>
+      )}
       <View
         {...web}
         accessible
@@ -168,7 +251,7 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
           <View pointerEvents="none" style={{ overflow: 'hidden' }}>
             <Slide fill={false} index={periods.indexOf(range)}>
               <Svg width={width} height={height}>
-                {baseline && (
+                {baseline && !candles && (
                   <Line
                     x2={width}
                     y1={points[0].y}
@@ -178,15 +261,50 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
                     strokeWidth={1.5}
                   />
                 )}
-                <Path
-                  transform="translate(6 0)"
-                  d={path}
-                  strokeWidth={wide ? 2.2 : 1.9}
-                  fill="none"
-                  stroke={color}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
+                {candles
+                  ? bars.map((b, i) => {
+                      const x = points[i].x + 6,
+                        stroke = b.close >= b.open ? green : orange;
+                      return (
+                        <Line
+                          key={i}
+                          x1={x}
+                          x2={x}
+                          y1={y(b.high)}
+                          y2={y(b.low)}
+                          stroke={stroke}
+                          strokeWidth={1}
+                        />
+                      );
+                    })
+                  : null}
+                {candles ? (
+                  bars.map((b, i) => {
+                    const x = points[i].x + 6,
+                      stroke = b.close >= b.open ? green : orange;
+                    return (
+                      <Line
+                        key={i}
+                        x1={x}
+                        x2={x}
+                        y1={y(b.open)}
+                        y2={y(b.close) + (b.open === b.close ? 1 : 0)}
+                        stroke={stroke}
+                        strokeWidth={Math.min(10, Math.max(1, (width / bars.length) * 0.62))}
+                      />
+                    );
+                  })
+                ) : (
+                  <Path
+                    transform="translate(6 0)"
+                    d={path}
+                    strokeWidth={wide ? 2.2 : 1.9}
+                    fill="none"
+                    stroke={color}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                )}
                 {index !== null && (
                   <Line
                     x1={point.x + 6}
@@ -196,8 +314,19 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
                     strokeWidth={1}
                   />
                 )}
-                <Circle cx={point.x + 6} cy={point.y} r={12} fill={color} opacity={0.12} />
-                <Circle cx={point.x + 6} cy={point.y} r={4} fill={color} />
+                <Circle
+                  cx={point.x + 6}
+                  cy={candles && end.bar ? y(end.bar.close) : point.y}
+                  r={12}
+                  fill={color}
+                  opacity={0.12}
+                />
+                <Circle
+                  cx={point.x + 6}
+                  cy={candles && end.bar ? y(end.bar.close) : point.y}
+                  r={4}
+                  fill={color}
+                />
               </Svg>
             </Slide>
           </View>
@@ -235,6 +364,28 @@ export function Chart({ item, onBreakdown }: { item: Account | Asset; onBreakdow
           <Icon name="settings" size={19} color={color} />
         </Pressable>
       </View>
+      {last > 1 && (
+        <View style={[s.row, { marginVertical: 10 }]}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              if (playing) play(false);
+              else {
+                if (current === last) setIndex(0);
+                play(true);
+              }
+            }}
+          >
+            <Text style={s.bold}>{playing ? 'Pause' : 'Replay chart'}</Text>
+          </Pressable>
+          {index !== null && (
+            <Pressable accessibilityRole="button" onPress={reset}>
+              <Text style={s.note}>Return to latest</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {settings && (
         <Sheet title="Chart settings" close={() => setSettings(false)}>
           <Row

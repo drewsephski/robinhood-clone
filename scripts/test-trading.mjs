@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accounts, assets, series } from '../src/components/investing/market.ts';
+import { accounts, assets } from '../src/components/investing/market.ts';
 import { stockData } from '../src/components/investing/stock-data.ts';
-import {
-  cents,
-  fillOrder,
-  initialBook,
-  mark,
-  restoreBook,
-  review,
-  shares,
-} from '../src/components/investing/trading.ts';
+import { cents, fillOrder, mark, review, shares } from './fixtures/v1.ts';
+import { initialBook, restoreBook } from '../src/trading/legacy.ts';
+import { seed } from '../src/server/paper/validation.ts';
+import { simulate } from '../src/server/paper/feed.ts';
 
 const stock = (ticker) => assets.find((a) => a.ticker === ticker);
 const buy = (input, mode = 'Dollars') => ({ side: 'Buy', mode, input });
@@ -18,9 +13,10 @@ const sell = (input, mode = 'Dollars') => ({ side: 'Sell', mode, input });
 
 test('each detail page has relevant news and its range matches the chart', () => {
   for (const asset of assets) {
-    const { news, low, high } = stockData(asset);
-    assert.equal(low, Math.min(...series(asset, '1D')));
-    assert.equal(high, Math.max(...series(asset, '1D')));
+    const q = simulate(1798653600000).quotes[asset.ticker];
+    const { news, low, high } = stockData(asset, q);
+    assert.equal(low, q.low / 1e6);
+    assert.equal(high, q.high / 1e6);
     assert.ok(news.length >= 2 && news.every((article) => article.body && article.headline));
   }
 });
@@ -84,6 +80,7 @@ test('dollar trades conserve equity and round-trip through storage for all instr
       assert.equal(flat.cash, value);
       assert.equal(flat.positions[asset.ticker], undefined);
       assert.deepEqual(restoreBook(account, JSON.stringify(flat)), flat);
+      assert.deepEqual(seed(account, JSON.stringify(flat)).state.positions, flat.positions);
     }
   }
 });
