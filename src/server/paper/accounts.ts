@@ -195,10 +195,15 @@ export async function accountRequest(
         receipt,
       };
     });
-  if (!action) return run();
+  // Full reads and first opens also lock. Queue them individually so a
+  // later read cannot reuse the result of a read ahead of a write.
   // Include the payload so reusing a key for a different command still
   // reaches the database conflict check. Never cache completed responses.
-  return enqueue(JSON.stringify([owner, account]), JSON.stringify([action, compact, legacy]), run);
+  return enqueue(
+    JSON.stringify([owner, account]),
+    action ? JSON.stringify([action, compact, legacy]) : Symbol(),
+    run,
+  );
 }
 
 export async function processAccount(id: string, published: Frame, at?: number) {

@@ -40,3 +40,29 @@ test('an oversized backlog sheds new work but accepts existing retries and recov
   await Promise.all(batch);
   assert.equal(await enqueue('busy', 'overflow', async () => 3), 3);
 });
+
+test('expired waiters are rejected while the writer is blocked and never execute', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const gate = Promise.withResolvers();
+  const first = enqueue('slow', 'first', () => gate.promise);
+  let calls = 0;
+  const expired = enqueue('slow', 'cancel', async () => ++calls);
+  t.mock.timers.tick(5000);
+  await assert.rejects(expired, Busy);
+  const retry = enqueue('slow', 'cancel', async () => ++calls);
+  gate.resolve(42);
+  assert.equal(await first, 42);
+  assert.equal(await retry, 1);
+  assert.equal(calls, 1);
+});
+
+test('many distinct owners share a bounded process budget', async () => {
+  const gate = Promise.withResolvers();
+  const batch = Array.from({ length: 2048 }, (_, i) =>
+    enqueue('owner' + i, 'k', () => gate.promise),
+  );
+  assert.throws(() => enqueue('last', 'k', async () => 1), Busy);
+  gate.resolve(1);
+  await Promise.all(batch);
+  assert.equal(await enqueue('last', 'k', async () => 1), 1);
+});

@@ -76,4 +76,16 @@ The API adds a single-process authenticated bucket with a burst of 60 credits pe
 
 See the [readiness audit](production-readiness.md) for regression tests, load results, dependency overrides and deployment checks. Run `pnpm stress:paper` with the local Postgres helper running. This uses a temporary schema on the helper, ignores PAPER_DATABASE_URL and generates a year of test marks. Do not benchmark on a host serving real users.
 
-An initial combined Metro development run exhausted the Node heap after serving multiple platform bundles. The phone browser run passed after restarting Metro, as did a separate Android smoke run and the production web flow. Use the exported server for hosting. Monitor memory during extended development and load tests. Expo Go also warns about the existing splash screen customization. iOS simulator execution requires Xcode.
+### Diagnosing load
+
+Run `pnpm profile:paper` on the local helper. It uses a new disposable schema and an eight-connection pool. It records SQL statement counts, request latency percentiles, event-loop delay and sampled PostgreSQL lock waits. The last workload delays writes for one account by 3 ms. Use `otherP95` to see how that affects other accounts. Repeat runs on a quiet host and compare like workloads. Use the exported server for HTTP tests. Metro can exhaust the Node heap when serving several development bundles concurrently.
+
+The API queues transactions in arrival order per owner and portfolio, before borrowing a connection. Up to 128 outstanding jobs per portfolio and 2,048 per process are admitted. A queued job expires after five seconds. Running transactions keep their place through commit or rollback. A 429 includes Retry-After. Retry the identical command with its original key. Set database lock and statement timeouts on the application role for your deployment. A queue deadline cannot cancel a running SQL transaction.
+
+Identical in-flight submissions share one result. Later retries still check the persisted payload and return the original receipt. Compact refreshes read the last committed state without waiting behind a writer. The worker and other API processes synchronize through the existing PostgreSQL locks. Stream clients share a serialized market frame for up to 700 ms. Only the authenticated account's revision goes to each client, with revision lookups grouped for up to 16 ms or 256 readers. Authentication is rechecked on every event.
+
+### Android cold start
+
+With an Android SDK, Java, a configured emulator and the database and worker running, start with no Metro instance for this project. Run `pnpm android:smoke`. The project uses Expo Go. This command boots the worktree device and starts Metro on port 8085. Override the port with PAPER_ANDROID_PORT. Use `pnpm android:smoke --reuse` to repeat against that same bound device and port. It stops the Expo Go app on that device and opens /login in a fresh process, which redirects an onboarded session to the dashboard. It leaves Metro running for inspection. Check the screenshot, including any first-use Expo Go dialog. Run `npx @expo/agent-cli dev:stop --port 8085 --release` to stop that server and release the device.
+
+The wrapper gives device boot and Metro six minutes and initial app attachment four minutes. It checks the freshly launched process without forcing another reload during debugger attachment. A missing runtime or failed smoke check still exits nonzero. iOS simulator execution requires Xcode.

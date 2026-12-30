@@ -19,6 +19,25 @@ Scope covers the TypeScript execution engine, PostgreSQL ledger, scheduled worke
 
 The initial production scan flagged two high and nine moderate advisories. Two narrow pnpm overrides select css-select 7 for react-native-svg and minimatch 11.0.31 for @expo/fingerprint. The lockfile now resolves domutils 4.1.2 and css-what 8.1.0. See the [domutils selector](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [domutils feed](https://github.com/advisories/GHSA-67qx-9g9r-35qr), [css-what](https://github.com/advisories/GHSA-4x64-245j-54h4) and [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4) advisories. Both `pnpm audit` and `pnpm audit --prod` returned zero known findings after installation. The overrides cross major versions. Recheck SVG rendering, fingerprints and native bundles on upgrades, and remove the overrides once upstream versions cover these fixes. Keep untrusted SVG out of the app.
 
+## Load investigation
+
+The original 4,096-call stress run ranged from 32 requests/s on a heavily contended machine to 1,952 requests/s at 22 ms p95 before optimization on a quieter machine. The large difference cannot be attributed to one code change. A controlled test isolated a separate repeatable issue. Concurrent writes on one portfolio took all eight connections while seven waited on the same PostgreSQL lock. Unrelated portfolios then had to wait for a free connection.
+
+The API now queues transactions per portfolio before acquiring a connection. Matching in-flight retries share a result. PostgreSQL still protects command identity and serialized mutations across processes. A compact refresh reads one committed row. Two combined SQL statements eliminate separate round trips for the valuation predecessor and the idempotency record, reducing a compact deposit from ten statements to eight. Streams batch revision lookups and serialize the shared quote frame once. See the [runbook](paper-trading.md) for queue limits, deadlines and retry behavior.
+
+Run `pnpm profile:paper` with the local helper. Three paired runs used 32 callers, an eight-connection pool, disposable schemas, and a temporary control copy that passed requests straight through the queue while retaining the updated SQL. The order of the two variants was reversed in the second pair. Each run reconciled all 2,880 unique deposits. Values below are medians of the three runs per variant. Host activity varied, so these are diagnostics for the workload, not a hosting capacity estimate.
+
+| Measurement | Queue bypassed | Queue enabled |
+| --- | ---: | ---: |
+| One portfolio, 1,024 distinct commands, p95 | 44.8 ms | 25.3 ms |
+| One portfolio, 1,024 paired retry calls, p95 | 33.4 ms | 17.0 ms |
+| SQL statements for paired retries | 6,144 | 4,096 |
+| Peak sampled lock waiters during same-portfolio bursts | 7 | 0 |
+| Other portfolios' p95 during a slow writer | 122.3 ms | 6.2 ms |
+| All callers' p95 during a slow writer | 137.0 ms | 128.1 ms |
+
+The last two rows use ten bursts of 24 commands for one portfolio with a 3 ms update delay and eight for independent portfolios. The slow portfolio still executes serially. A separate regression test holds a row lock and requires an unrelated deposit and a committed compact read to finish before releasing it. Additional tests cover deadline expiry, both admission caps, recovery from rollback, independent Node processes submitting the same key, and 300 stream readers across account and batch boundaries.
+
 ## Validation
 
 Run `pnpm paper:local`, `pnpm test`, `pnpm stress:paper` and `pnpm paper:audit`. The database integration and stress suites create private schemas on the helper and drop them in cleanup. The audit command reads the configured portfolio database. For full application checks use a separate database and SUMMIT_DATA_DIR.
@@ -27,18 +46,23 @@ The local run used the private PostgreSQL 14 socket, Node 26, Expo SDK 58 and si
 
 | Check | Observed result |
 | --- | --- |
-| Application tests | 33 passed across auth, market, legacy, provider, execution and database suites. Includes the $8,565.90 increase after a $1 NVDA move. |
+| Application tests | 41 passed across auth, market, legacy, provider, execution and database suites. Includes the $8,565.90 increase after a $1 NVDA move. |
 | Deterministic model | 250,000 operations, 120,732 executions. Independent BigInt checks for rounded notional, signed cash, proportional basis, units and realized income. No unexplained drift. |
-| Direct database load | 32 concurrent callers on eight connections. 4,096 requests including retries yielded 2,048 commands and 2,048 non-opening postings. An initial run took 5.57 s with 71 ms p95. A second run under severe host contention took 126.52 s with 2,039 ms p95 and 3,839 ms p99. |
+| Direct database load | 32 concurrent callers on eight connections. 4,096 requests including retries yielded 2,048 commands and 2,048 non-opening postings. The mixed workload took 1.399 s at 2,928 requests/s, 15 ms p95 and 24 ms p99. This measures direct account calls, including duplicate requests. |
+| Concurrent stress | Three simultaneous copies in separate schemas on the same server. Across 96 callers and 24 pool connections, 12,288 mixed requests yielded exactly 6,144 commands and 6,144 non-opening postings. Each run reconciled. Per-run p95 was 52–54 ms and p99 was 73–79 ms. Each repeated the same deterministic model seed. |
 | Reservations | 64 contenders for the same shares produced one working ticket. 32 copies of a cancellation released it once. |
-| Worker | 128 resting limits crossed, partially filled, received a duplicate tick and completed on the next quote. The three passes took 430 ms combined on the contended run. |
-| Chart history | Over 525,600 marks downsampled to 180 points in 4–103 ms across the two runs, preserving net transfers and the final mark. |
-| Local HTTP exercise | Six isolated guest sessions and six streams, 120 concurrent authenticated requests including retries, 60 filled orders. Matching final revisions and histories. 1.71 s total submit time and 1.58 s p95. Guest creation was paced after the shared Better Auth limiter returned HTTP 429. |
-| Recovery | Restored a local pre-003 Postgres dump into a disposable database, migrated and reconciled it. Tested resuming partial fills from a fresh Node process. In a separate three-tick replay, stopped after publishing the only marketable tick and before processing it. Restarting twice produced one fill and exactly 66 bars across 22 symbols. |
+| Worker | 128 resting limits crossed, partially filled, received a duplicate tick and completed on the next quote. The three passes took 103 ms combined. The separate initial sampling pass took 41 ms. |
+| Chart history | Over 525,600 marks downsampled to 180 points in 4 ms, preserving net transfers and the final mark. |
+| Local HTTP exercise | Six isolated guest sessions and six streams, 120 concurrent authenticated requests including retries, 60 filled orders. Matching final revisions and histories. 259 ms total submit time and 240 ms p95. Session setup is excluded and observed two 60-second backoffs after the shared Better Auth sign-in limiter returned HTTP 429. |
+| Recovery | Restored a local pre-003 Postgres dump into a disposable database, migrated and reconciled it. The follow-up restore of a current QA database matched all five accounts, four orders and seven postings and reconciled. A SQLite backup passed integrity_check with six sessions. Tested resuming partial fills from a fresh Node process. In a separate three-tick replay, stopped after publishing the only marketable tick and before processing it. Restarting twice produced one fill and exactly 66 bars across 22 symbols. |
 
-Expo lint and typecheck passed. Local exports succeeded for web, Android and iOS. Automated desktop and phone-width web flows verified a market purchase, resting limit and cancellation with another client observing the reservation and release. Alerts, recurring schedules, history and candles were exercised. The configured auth secret was absent from the exported client files. No iOS simulator was available.
+Expo lint and typecheck passed. Local exports succeeded for web, Android and iOS. Automated desktop and phone-width web flows verified a market purchase, resting limit and cancellation with another client observing the reservation and release. Alerts, recurring schedules, history and candles were exercised. The configured auth secret was absent from 100 exported client files. No iOS simulator was available.
 
-The Android emulator showed system and Expo Go responsiveness warnings during startup. After reopening the app, the authenticated dashboard passed a running-app smoke check with reload disabled. Its screenshot revealed that remounting the balance with a fade on every quote could hide the amount. The final change keeps a single opaque text node and uses a small vertical movement, disabled during scrubbing and for reduced motion. The final web build retained that node at full opacity across six different values on each of two viewports, 1360 px with normal motion and 390 px with reduced motion. All platforms exported again. The final Android cold smoke attempt timed out starting Metro, so native verification of that last motion change remains open.
+### Android cold launch
+
+The earlier timeout occurred before Metro served the bundle. The detached Expo CLI wait defaulted to 120 seconds even though the emulator could take up to 240 seconds. A separate forced reload during attachment also produced an inconclusive debugger check with a visible app. `pnpm android:smoke` now gives boot and initial attachment separate budgets, explicitly stops Expo Go, opens /login in a fresh process, and probes that process without a second reload. The app defers dashboard and stock module initialization until authentication, shows a loading state during session lookup and module loading, bounds native auth requests and avoids configuring a custom splash in Expo Go.
+
+The Android 14 emulator started from a released device with Metro stopped. Expo reported 43.4 seconds for startup and load, then 3.2 seconds for the relaunched process to attach. The runtime, error window and login screenshot passed. A separate authenticated cold process on the same bound device restored the dashboard with $347,812.46 buying power. These are Expo Go diagnostics. They do not measure signed release launch times. Both web viewports kept the same balance node at full opacity across six values each, including reduced motion at 390 px.
 
 ## Release boundaries
 

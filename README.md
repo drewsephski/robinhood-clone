@@ -33,7 +33,7 @@ After the first sign-in, the welcome screen shows sample Gold benefits. Close an
 
 Use Activity to review transactions, fills and pending orders. Select Buying power for simulated transfers. Open an instrument to set alerts, schedule recurring buys, or review a market or limit order. Watchlists and prediction picks stay local. Portfolio values and orders synchronize for the same authenticated identity.
 
-Read the [operations and migration guide](docs/paper-trading.md) and [architecture and provider review](docs/trading-research.md). Run `pnpm test` with the local database started, and `pnpm paper:audit` to reconcile the current database. Run `pnpm stress:paper` for the isolated load suite. See the [readiness audit](docs/production-readiness.md) before hosting.
+Read the [operations and migration guide](docs/paper-trading.md) and [architecture and provider review](docs/trading-research.md). Run `pnpm test` with the local database started, and `pnpm paper:audit` to reconcile the current database. Run `pnpm stress:paper` for the isolated load suite and `pnpm profile:paper` to measure account contention. Run `pnpm android:smoke` for an Android cold launch. See the [readiness audit](docs/production-readiness.md) before hosting.
 
 ## Authentication configuration
 
