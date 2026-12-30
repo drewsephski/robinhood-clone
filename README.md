@@ -4,6 +4,8 @@ This independent Expo project uses [Better Auth for Expo](https://better-auth.co
 
 ## Get started
 
+See the [production deployment guide](docs/deployment.md) for the isolated HTTPS rehearsal, service configuration, role grants and recovery steps.
+
 1. Install dependencies with pnpm, Node 24.12+ and PostgreSQL command-line tools.
 
    ```bash

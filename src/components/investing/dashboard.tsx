@@ -382,8 +382,8 @@ export function Dashboard({ user, signOut, signingOut, error }: Props) {
               <Controls portfolio={store} />
             ) : panel === 'Disclosures' ? (
               <Text style={s.text}>
-                This demo uses virtual funds and rewards. Prices come from a generated feed, a
-                replay, or Alpaca. Orders stay in the app and no money changes hands.
+                This is a paper trading simulator. Balances and trades are simulated. No orders
+                reach a broker and no money leaves your bank.
               </Text>
             ) : panel === 'Portfolio breakdown' ? (
               <>

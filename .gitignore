@@ -41,3 +41,12 @@ example
 # generated native folders
 /ios
 /android
+
+# Runtime credentials, auth state and database backups
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.dump
+/build/production/

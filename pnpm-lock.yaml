@@ -60,6 +60,9 @@ importers:
       expo-secure-store:
         specifier: ~58.0.4
         version: 58.0.4(expo@58.1.5)
+      expo-server:
+        specifier: ~58.1.2
+        version: 58.1.2
       expo-splash-screen:
         specifier: ~58.0.16
         version: 58.0.16(expo@58.1.5)(typescript@6.0.3)

@@ -62,6 +62,8 @@ Alpaca uses two batch snapshot calls every three seconds with exponential backof
 
 ## Verification and deployment
 
+See the [production deployment guide](deployment.md) for the isolated HTTPS rehearsal, service configuration, role grants and recovery steps.
+
 Run `pnpm paper:local` before `pnpm test`. The integration suite creates and drops only a private test schema on the helper cluster and uses temporary SQLite for sessions. Run `npx @expo/agent-cli typecheck`, `npx @expo/agent-cli lint`, `npx @expo/agent-cli export --platform all`, and native smoke checks. Exports are JS bundles, not store-signed apps.
 
 Use a persistent Node server for Expo Router and Better Auth, and one supervised worker per database. Keep trusted forwarding and rate limits on the proxy, restrict origins, monitor worker heartbeat, account processing errors, backlog, database growth and reconnect rates. Back up and partition or archive history as volume grows. The SQLite auth store still requires persistent storage and a single API host. Load testing, role and backup verification, exchange entitlements, and native release testing are prerequisites for public hosting.

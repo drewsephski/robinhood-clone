@@ -207,6 +207,7 @@ export function Chart({
       </View>
       <View style={[s.row, { marginTop: 7, flexWrap: 'wrap' }]}>
         <Text style={s.note}>
+          Paper trading
           {market.source === 'replay' ? ' · Replay' : market.source === 'alpaca' ? ' · Alpaca' : ''}
           {' · '}
           {status.stale ? 'Quotes stale' : status.openNow ? 'Market open' : 'Market closed'}

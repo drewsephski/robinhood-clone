@@ -231,7 +231,7 @@ export function Controls({
         <>
           <Text style={s.note}>
             {cash
-              ? 'No money moves to or from a bank.'
+              ? 'Simulated cash transfer'
               : symbol + (alert ? ' · In-app price alert' : ' · Recurring buy with demo funds')}
           </Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>

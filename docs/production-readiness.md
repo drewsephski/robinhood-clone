@@ -46,7 +46,7 @@ The local run used the private PostgreSQL 14 socket, Node 26, Expo SDK 58 and si
 
 | Check | Observed result |
 | --- | --- |
-| Application tests | 41 passed across auth, market, legacy, provider, execution and database suites. Includes the $8,565.90 increase after a $1 NVDA move. |
+| Application tests | 44 passed across auth, market, legacy, provider, execution, database and deployment policy suites. Includes the $8,565.90 increase after a $1 NVDA move. |
 | Deterministic model | 250,000 operations, 120,732 executions. Independent BigInt checks for rounded notional, signed cash, proportional basis, units and realized income. No unexplained drift. |
 | Direct database load | 32 concurrent callers on eight connections. 4,096 requests including retries yielded 2,048 commands and 2,048 non-opening postings. The mixed workload took 1.399 s at 2,928 requests/s, 15 ms p95 and 24 ms p99. This measures direct account calls, including duplicate requests. |
 | Concurrent stress | Three simultaneous copies in separate schemas on the same server. Across 96 callers and 24 pool connections, 12,288 mixed requests yielded exactly 6,144 commands and 6,144 non-opening postings. Each run reconciled. Per-run p95 was 52–54 ms and p99 was 73–79 ms. Each repeated the same deterministic model seed. |
@@ -64,9 +64,19 @@ The earlier timeout occurred before Metro served the bundle. The detached Expo C
 
 The Android 14 emulator started from a released device with Metro stopped. Expo reported 43.4 seconds for startup and load, then 3.2 seconds for the relaunched process to attach. The runtime, error window and login screenshot passed. A separate authenticated cold process on the same bound device restored the dashboard with $347,812.46 buying power. These are Expo Go diagnostics. They do not measure signed release launch times. Both web viewports kept the same balance node at full opacity across six values each, including reduced motion at 390 px.
 
+## Local deployment rehearsal
+
+The production build now runs through a direct Node HTTPS listener and the Expo server adapter. The release adds a restricted API identity, a separate worker identity, bounded PostgreSQL timeouts, and migration 004 for completed worker passes. The worker cannot insert user commands and the API cannot write market prices. The guards serve a reviewed set of client asset types, strip forwarded IP headers and reject untrusted origins, excessive request bodies and unexpected hosts before session lookup.
+
+The local rehearsal used a disposable PostgreSQL 14 cluster, SQLite, a self-signed TLS certificate and simulated quotes. It ran migrations twice, rejected the database owner at API startup, checked prohibited operations and rejected a second worker. Eight identical buys produced one fill. A 1.5 ETH sell filled across two quotes with the worker completing the remainder. The session survived an API restart. Stopping the worker made the market probe fail and blocked new fills while cancellation remained available. Both backups restored and the restored ledger reconciled. An additional browser check completed guest sign-in, dashboard loading, a stock order and reload at 1360 and 390 px over HTTPS.
+
+The deployment gate is separate from the earlier load measurements. The follow-up mixed stress run on a busy host recorded 727 requests/s with 52 ms p95 and 194 ms p99. All 2,048 unique postings reconciled. During concurrent testing a page-history fixture outlived its one market quote. That fixture now seeds on a fixed test clock and verifies every fill. The deployment rehearsal still tests real-time quote expiry with a stopped worker. The rehearsal does not exercise real certificate issuance, Linux service supervision, remote PostgreSQL TLS or a public market feed.
+
 ## Release boundaries
 
+See the [production deployment guide](deployment.md) for the isolated HTTPS rehearsal, service configuration, role grants and recovery steps.
+
 - Use a supervised worker and persistent single-host API. Load-test the actual ingress, connection pool, active accounts and reconnect storms on dedicated hardware. Set latency and stale-feed alarms before widening access. Keep PostgreSQL lock and statement timeouts within the client retry budget.
-- Validate a restricted database role separately from the migration role. Verify off-host backup, auth SQLite restore and retention. Minute marks can grow by about 525,600 rows per account per year, plus trade and transfer snapshots. Plan partitioning and storage before scaling.
+- Recheck role grants on the target database. Verify encrypted off-host recovery and retention. Minute marks can grow by about 525,600 rows per account per year, plus trade and transfer snapshots. Plan partitioning and storage before scaling.
 - Local tests use mock provider responses. Verify feed entitlements, coverage, time alignment and exceptional market closures before choosing an external feed. Keep each scenario in its own database.
 - Exercise passkey enrollment, physical devices, signed builds and sustained background recovery before public distribution. The simulator has no cash rails or live execution path.

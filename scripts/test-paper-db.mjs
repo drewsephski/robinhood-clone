@@ -88,10 +88,19 @@ test('Postgres serializes concurrent submissions, preserves history and resumes 
   const after = (await timeline(id, 0)).at(-1);
   assert.equal(after.value - beforeDeposit.value, 45000);
   assert.equal(after.performance, beforeDeposit.performance);
-  await publish(simulate(Date.now()));
-  for (let i = 0; i < 27; i++)
-    await submit('small-orders-' + i, { ...order, input: '1', limit: '' });
-  assert.ok((await history(db, id, 25)).transactions.length > 0);
+  // Keep this pagination fixture on one fresh market tick even when database
+  // contention makes seeding the page take longer than the quote lifetime.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    await publish(simulate(Date.now()));
+    for (let i = 0; i < 27; i++) {
+      const result = await submit('small-orders-' + i, { ...order, input: '1', limit: '' });
+      assert.equal(result.receipt.status, 'Filled', result.receipt.reason);
+    }
+    assert.ok((await history(db, id, 25)).transactions.length > 0);
+  } finally {
+    t.mock.timers.reset();
+  }
   await assert.rejects(sql`update journal set cash=0`);
   const [totals] =
     await sql`select sum(cash) as cash,sum(cash+inventory+income+capital) as imbalance from journal where account=${id}`;
